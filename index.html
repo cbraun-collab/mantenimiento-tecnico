@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Mantenimiento Técnico · SENERCOM (PWA-TEC-001)</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* ===== Estilo tipo Defontana (única línea de diseño de SENERCOM; en celular y PC) ===== */
+:root{--teal:#003B49;--nar:#CF4520;--nar2:#B23A1A;--dur:#FBC3AE;--dur2:#FDE3D8;--gf:#F3F4F6;--gb:#E5E7EB;--gt:#6B7280;--txt:#1F2937;
+  --verde:#2e7d32;--verdeb:#e6f4e7;--amb:#a86b00;--ambb:#fff4dc;--rojo:#c62828;--rojob:#fdeaea}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--gf);color:var(--txt);font-family:'Space Grotesk',system-ui,sans-serif;font-size:15px}
+.mono{font-family:'JetBrains Mono',monospace}
+a{color:var(--teal)}
+header.app{background:#fff;border-bottom:1px solid var(--gb);display:flex;align-items:center;gap:10px;padding:8px 14px;position:sticky;top:0;z-index:30;min-height:58px}
+header.app img{height:38px;width:auto;flex-shrink:0}
+.h-tit{font-weight:700;color:var(--teal);font-size:16px;line-height:1.15}
+.h-sub{color:var(--gt);font-size:12px;line-height:1.2}
+.h-der{margin-left:auto;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.h-iso{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--teal);white-space:nowrap}
+.pill{border:0;border-radius:14px;padding:3px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill.ok{background:var(--verdeb);color:var(--verde)}.pill.pend{background:var(--ambb);color:var(--amb)}.pill.err{background:var(--rojob);color:var(--rojo)}
+.layout{display:flex;flex-direction:column}
+nav.menu{background:#fff;border-bottom:1px solid var(--gb);display:flex;overflow-x:auto;position:sticky;top:58px;z-index:20}
+nav.menu button{flex:1;border:0;background:none;padding:10px 12px;color:var(--gt);font:inherit;font-size:13px;border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer}
+nav.menu button.on{background:var(--dur2);color:var(--nar);border-bottom-color:var(--nar);font-weight:600}
+main{flex:1;padding:12px;width:100%;max-width:1000px;margin:0 auto}
+@media(min-width:900px){
+  .layout{flex-direction:row;align-items:flex-start}
+  nav.menu{flex-direction:column;width:230px;flex-shrink:0;border-bottom:0;border-right:1px solid var(--gb);top:58px;height:calc(100vh - 58px);overflow:auto;padding-top:8px}
+  nav.menu button{flex:0 0 auto;text-align:left;border-bottom:0;border-left:3px solid transparent;padding:12px 18px;font-size:14px}
+  nav.menu button.on{border-left-color:var(--nar)}
+  main{padding:20px 28px}
+}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--teal);border-bottom:1px solid var(--gb);padding-bottom:8px;display:flex;align-items:center;gap:8px}
+.card h3 .der{margin-left:auto;font-size:12px;color:var(--gt);font-weight:500}
+.btn{background:var(--nar);color:#fff;border:0;border-radius:22px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:active{background:var(--nar2)}
+.btn:disabled{background:var(--gb);color:#9CA3AF;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--nar);border:1px solid var(--nar)}
+.btn.sec:disabled{color:#9CA3AF;border-color:var(--gb)}
+.btn.chico{padding:6px 12px;font-size:13px}
+.btn.ancho{width:100%}
+.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-size:12px;color:var(--gt);margin:10px 0 4px;font-weight:500}
+input,select,textarea{width:100%;padding:10px;border:1px solid #D1D5DB;border-radius:8px;font:inherit;font-size:15px;background:#fff;color:var(--txt)}
+input:focus,select:focus,textarea:focus{border-color:var(--nar);box-shadow:0 0 0 2px var(--dur2);outline:none}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--nar);flex-shrink:0}
+textarea{min-height:60px;resize:vertical}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--dur);color:var(--teal);text-align:left;padding:6px;font-weight:600}
+td{border-bottom:1px solid var(--gb);padding:5px 6px;vertical-align:top}
+td input,td select{padding:6px;font-size:13px;min-width:60px}
+.tabla-scroll{overflow-x:auto}
+.nota{font-size:12.5px;color:var(--gt);line-height:1.45}
+.aviso{border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;margin:8px 0}
+.aviso.info{background:var(--dur2);color:var(--teal)}.aviso.ok{background:var(--verdeb);color:var(--verde)}
+.aviso.amb{background:var(--ambb);color:var(--amb)}.aviso.err{background:var(--rojob);color:var(--rojo)}
+.chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;background:var(--gf);color:var(--gt);white-space:nowrap}
+.chip.A,.chip.R{background:var(--rojob);color:var(--rojo)}.chip.M,.chip.am{background:var(--ambb);color:var(--amb)}.chip.B,.chip.V{background:var(--verdeb);color:var(--verde)}
+.chip.teal{background:var(--teal);color:#fff}
+.proc{display:flex;align-items:center;gap:10px;background:var(--dur2);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.proc b{color:var(--teal)}
+.proc a{color:var(--nar);font-weight:600;text-decoration:none;white-space:nowrap}
+.apoyo{font-size:12px;color:var(--gt);margin-top:3px}.apoyo a{color:var(--teal);font-weight:500}
+.lista-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--gb);cursor:pointer}
+.lista-item:last-child{border-bottom:0}
+.lista-item .t{font-weight:600;color:var(--teal)}.lista-item .s{font-size:12px;color:var(--gt)}
+.lista-item .d{margin-left:auto;text-align:right}
+.pasos{display:flex;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow-x:auto;margin-bottom:12px}
+.pasos button{flex:1;border:0;background:none;padding:10px 8px;font:inherit;font-size:13px;color:var(--gt);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.pasos button.on{background:var(--dur2);color:var(--nar);border-bottom-color:var(--nar);font-weight:600}
+.pasos button.listo{color:var(--teal)}
+.pasos button:disabled{opacity:.45;cursor:not-allowed}
+.item{padding:10px 0;border-bottom:1px solid var(--gb)}
+.item:last-child{border-bottom:0}
+.item .q{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35}
+.item .cod{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gt);min-width:38px;padding-top:2px}
+.item .ctrl{margin:8px 0 0 46px}
+@media(max-width:520px){.item .ctrl{margin-left:0}}
+.sna{display:flex;gap:6px}
+.sna button{flex:1;max-width:90px;border:1px solid #D1D5DB;background:#fff;border-radius:18px;padding:8px 0;font:inherit;font-weight:600;font-size:13px;color:var(--gt);cursor:pointer}
+.sna button.on-SI{background:var(--verde);border-color:var(--verde);color:#fff}
+.sna button.on-NO{background:var(--rojo);border-color:var(--rojo);color:#fff}
+.sna button.on-NA{background:var(--gt);border-color:var(--gt);color:#fff}
+.num{display:flex;gap:8px;align-items:center}.num input{max-width:150px}
+.sem{font-size:12px;font-weight:600;border-radius:10px;padding:3px 9px}
+.sem.V{background:var(--verdeb);color:var(--verde)}.sem.A{background:var(--ambb);color:var(--amb)}.sem.R{background:var(--rojob);color:var(--rojo)}
+.ant{font-size:11.5px;color:var(--gt);margin-top:4px}
+.hall{background:var(--rojob);border-left:3px solid var(--rojo);border-radius:6px;padding:8px 10px;margin-top:8px;font-size:12.5px;line-height:1.45}
+.hall .rec{color:var(--txt);margin-top:3px}
+.obs{margin-top:6px}.obs input{font-size:13px;padding:7px}
+.lnk{background:none;border:0;color:var(--nar);font:inherit;font-size:12px;cursor:pointer;padding:4px 0;font-weight:600}
+.foto-slot{display:flex;align-items:center;gap:10px;padding:8px 0}
+.foto-slot img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--gb)}
+.foto-slot .vacio{width:64px;height:64px;border-radius:8px;border:2px dashed #D1D5DB;display:flex;align-items:center;justify-content:center;color:#9CA3AF;font-size:22px}
+.firma canvas{width:100%;height:170px;border:1px dashed #9CA3AF;border-radius:8px;background:#fff;touch-action:none;display:block}
+.firma img{max-width:100%;height:110px;object-fit:contain;border:1px solid var(--gb);border-radius:8px;background:#fff}
+.vacio-grande{text-align:center;color:var(--gt);padding:24px 10px}
+.prog{height:6px;background:var(--gb);border-radius:4px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--nar)}
+.sec-tit{display:flex;align-items:center;gap:8px;cursor:pointer}
+#gate{position:fixed;inset:0;background:var(--gf);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.gate-card{background:#fff;border-top:4px solid var(--nar);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:24px;max-width:420px;width:100%;text-align:center}
+.gate-card img{height:64px}
+.gate-card h2{color:var(--teal);font-size:19px;margin:12px 0 4px}
+.cargando{position:fixed;inset:0;background:rgba(255,255,255,.6);z-index:150;display:none;align-items:center;justify-content:center}
+.cargando div{background:#fff;border-radius:10px;padding:16px 22px;box-shadow:0 2px 10px rgba(0,0,0,.12);color:var(--teal);font-weight:600}
+.pie-lpdp{background:#fff;color:#6B7280;border-top:1px solid #E5E7EB;font-size:10.5px;text-align:center;padding:10px 16px 14px;line-height:1.5}
+#lpdp-banner{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.5);align-items:flex-end;justify-content:center}
+#lpdp-banner .lpdp-caja{background:#fff;width:100%;max-width:620px;border-radius:16px 16px 0 0;padding:20px 20px 26px;max-height:85vh;overflow-y:auto}
+#lpdp-banner h3{margin:0 0 12px;font-size:15px;color:#003B49}
+#lpdp-banner p{font-size:12.5px;color:#1F2937;line-height:1.6;margin:0 0 12px}
+#lpdp-banner label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:#FDE3D8;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;font-weight:600;color:#003B49}
+.etiqueta{width:10cm;height:6cm;border:1px solid #9CA3AF;border-radius:6px;padding:4mm;display:flex;gap:4mm;background:#fff;color:#003B49;font-size:9pt;margin:8px auto}
+.etiqueta.chica{width:7cm;height:3cm;padding:2mm;font-size:6.5pt;gap:2mm}
+.etiqueta .qr svg{width:100%;height:100%}
+.etiqueta .qr{width:3.6cm;height:3.6cm;flex-shrink:0}.etiqueta.chica .qr{width:2.4cm;height:2.4cm}
+.curva{width:100%;height:220px;background:#fff;border:1px solid var(--gb);border-radius:8px}
+@media(max-width:600px){
+  header.app{gap:8px;padding:6px 10px}
+  header.app img{height:32px}
+  .h-tit{font-size:14.5px;white-space:nowrap}
+  .h-sub{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .h-iso{font-size:8.5px;white-space:normal;text-align:right;max-width:105px;line-height:1.25}
+  nav.menu{position:static}
+  nav.menu button{padding:9px 8px;font-size:12.5px}
+  .pasos button{font-size:12px;padding:9px 6px}
+  .card{padding:12px}
+}
+@media print{
+  body *{visibility:hidden}
+  .imprimir,.imprimir *{visibility:visible}
+  .imprimir{position:absolute;left:0;top:0}
+  header.app,nav.menu,.pie-lpdp{display:none}
+}
+</style>
+</head>
+<body>
+<header class="app">
+  <img src="logo-senercom.png" alt="SENERCOM">
+  <div style="min-width:0;flex:1">
+    <div class="h-tit">Mantenimiento técnico</div>
+    <div class="h-sub" id="h-sub">SENERCOM Ltda.</div>
+  </div>
+  <div class="h-der">
+    <div class="h-iso" id="h-iso">PWA-TEC-001 REV 0 09-12-2026</div>
+    <button class="pill ok" id="pill" onclick="ir('sync')">●</button>
+  </div>
+</header>
+<div class="layout">
+  <nav class="menu" id="menu">
+    <button data-v="inicio" onclick="ir('inicio')">🏠 Mantenimientos</button>
+    <button data-v="nuevo" onclick="nuevoMant()">＋ Nuevo</button>
+    <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
+    <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="pie-lpdp">Datos tratados conforme a la Ley N° 19.628, modificada por la Ley N° 21.719 · DOC-SGC-016 · contacto@senercom.cl</div>
+
+<div id="gate">
+  <div class="gate-card">
+    <img src="logo-senercom.png" alt="SENERCOM">
+    <h2>Mantenimiento técnico</h2>
+    <div class="nota" style="margin-bottom:16px">Checklist de mantenimiento con su procedimiento ISO. Solo cuentas @senercom.cl.</div>
+    <div id="gate-msg"></div>
+    <button class="btn ancho" id="btn-login" onclick="iniciarSesion()">Iniciar sesión con Google</button>
+    <button class="btn sec ancho" id="btn-offline" style="margin-top:10px;display:none" onclick="trabajarSinConexion()">Trabajar sin conexión</button>
+    <div class="h-iso" style="margin-top:16px;text-align:center" id="gate-iso"></div>
+  </div>
+</div>
+<div class="cargando" id="cargando"><div id="cargando-txt">Cargando…</div></div>
+<input type="file" id="inp-foto" accept="image/*" capture="environment" style="display:none" onchange="fotoElegida(this)">
+<input type="file" id="inp-img" accept="image/jpeg,image/png" style="display:none" onchange="fotoElegida(this)">
+
+<div id="lpdp-banner" role="dialog" aria-modal="true" aria-labelledby="lpdp-titulo">
+  <div class="lpdp-caja">
+    <h3 id="lpdp-titulo">🔒 Protección de datos personales</h3>
+    <p>Senercom Ltda. trata los datos que se ingresan en esta aplicación (cliente, RUT y contacto del cliente, nombres y firmas de quienes ejecutan y reciben el mantenimiento, fotos de las instalaciones y ubicación GPS de los equipos) solo para registrar los mantenimientos técnicos, emitir sus informes y hacer el seguimiento de las observaciones. Se guardan en Google Drive de la empresa con acceso restringido y no se comparten con terceros ajenos a esa finalidad, salvo obligación legal. Las fotos no deben mostrar personas identificables.</p>
+    <p>Puede ejercer sus derechos de acceso, rectificación, supresión, oposición, portabilidad y bloqueo escribiendo a <strong>contacto@senercom.cl</strong>. El tratamiento se rige por la Ley N° 19.628, modificada por la Ley N° 21.719, y por la política DOC-SGC-016 de Senercom.</p>
+    <label><input type="checkbox" id="lpdp-check" onchange="document.getElementById('lpdp-btn').disabled=!this.checked"> Entiendo y acepto el tratamiento de los datos conforme a lo informado</label>
+    <button class="btn ancho" id="lpdp-btn" type="button" disabled onclick="aceptarLpdp()">Continuar</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  PWA-TEC-001 · Mantenimiento técnico SENERCOM
+//  Un solo bloque <script>. Backend: gas-mantenimiento-tecnico (Apps Script, cuenta personal).
+//  Trabaja sin conexión: todo queda en IndexedDB y una cola sube cada envío en orden.
+//  El backend es idempotente por ID (el celular genera los ID): reenviar no duplica.
+// ═══════════════════════════════════════════════════════════════
+const CODIGO_APP = 'PWA-TEC-001', REV_APP = '0', FECHA_REV_APP = '09-12-2026';
+const BACKEND_URL='https://script.google.com/macros/s/AKfycbyvJZ00qQNjSDfnFmiWZkPdmTvGfzfAvpugvd0zyMPQM8A9CCLgTOX9-SdnRNFalw0Z/exec'; // URL /exec de la app web (implementada por Carlos el 09-12-2026).
+const GOOGLE_CLIENT_ID = '72369192874-rgv4vqjl243p39fv0dntkl5a4m13s8k6.apps.googleusercontent.com';
+const SCOPES = 'openid email';
+const URL_WEB = 'https://cbraun-collab.github.io/mantenimiento-tecnico/';
+const LPDP_KEY = 'senercom_mant_lpdp_v1';
+// Nominal para los límites «±5 %» (tensión y frecuencia). Si el sistema es otro, se ve en el informe.
+const NOMINAL = { L02: 380, L03: 220, L21: 220, L32: 50 };
+// Secciones donde un «NO» sin fila en NORMA no es hallazgo (son datos o cierre).
+const SIN_HALLAZGO = ['DATOS', 'CIERRE', 'PREVIAS', 'TEORICOS'];
+const NOMBRES_UNIDAD = { TABLERO: 'tablero', CENTRAL: 'central', AREA: 'área', GENERADOR: 'generador', SISTEMA: 'sistema', SALA: 'sala', MALLA: 'malla', EQUIPO: 'equipo' };
+const TIPOS_DISP = {
+  CENTRAL: [['DH', 'Detector de humo'], ['DT', 'Detector térmico'], ['DL', 'Detector lineal'], ['PUL', 'Pulsador'], ['AL', 'Sirena o luz estroboscópica'], ['RET', 'Retenedor'], ['REP', 'Repetidor'], ['MOD', 'Módulo']],
+  SISTEMA: [['CAM', 'Cámara fija'], ['PTZ', 'Cámara PTZ'], ['NVR', 'Grabador NVR'], ['MON', 'Monitor'], ['SW', 'Switch o PoE']]
+};
+const COLS_DISP = {
+  CENTRAL: { lazo: 'Lazo/zona', prueba: 'Prueba', act: 'Actuación', sen: 'Señal en panel', lim: 'Limpieza' },
+  SISTEMA: { lazo: 'Puerto/nodo', prueba: 'Etiqueta', act: 'Imagen y enfoque', sen: 'Graba en NVR', lim: 'Lente limpio' }
+};
+
+// ─── utilidades ───────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function idNuevo(p) { const a = new Uint8Array(8); crypto.getRandomValues(a); return p + Date.now().toString(36).toUpperCase() + Array.from(a, (x) => (x % 36).toString(36)).join('').toUpperCase(); }
+function idSeguro(s) { return String(s).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80); }
+function domId(s) { return String(s).replace(/[^A-Za-z0-9_-]/g, '_'); }
+function hoyYmd() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dma(ymd) { return String(ymd || '').split('-').reverse().join('-'); }
+function sinApos(s) { return String(s == null ? '' : s).replace(/^'/, ''); }
+function numero(s) { return Number(String(s).replace(',', '.')); }
+function normalizarRut(r) { const s = String(r || '').toUpperCase().replace(/[^0-9K]/g, ''); return s.length < 2 ? '' : s.slice(0, -1).replace(/^0+/, '') + '-' + s.slice(-1); }
+function rutValido(rut) {
+  const m = /^(\d{1,9})-([0-9K])$/.exec(rut); if (!m) return false;
+  let suma = 0, mul = 2;
+  for (let i = m[1].length - 1; i >= 0; i--) { suma += Number(m[1][i]) * mul; mul = mul === 7 ? 2 : mul + 1; }
+  const dv = 11 - (suma % 11);
+  return m[2] === (dv === 11 ? '0' : dv === 10 ? 'K' : String(dv));
+}
+function normalizarCodigo(c) { return String(c || '').toUpperCase().replace(/\s+/g, '').trim(); }
+function cargando(on, txt) { $('cargando').style.display = on ? 'flex' : 'none'; if (txt) $('cargando-txt').textContent = txt; }
+function avisar(msg) { alert(msg); }
+
+// ─── IndexedDB ────────────────────────────────────────────────
+let DB = null;
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open('senercom-mant-tec', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('kv');
+      d.createObjectStore('mants', { keyPath: 'id' });
+      d.createObjectStore('archivos', { keyPath: 'id' });
+      d.createObjectStore('cola', { keyPath: 'k', autoIncrement: true });
+    };
+    r.onsuccess = () => { DB = r.result; ok(); };
+    r.onerror = () => mal(r.error);
+  });
+}
+function tx(store, modo, fn) {
+  return new Promise((ok, mal) => {
+    const t = DB.transaction(store, modo), s = t.objectStore(store);
+    let res; const q = fn(s);
+    if (q) q.onsuccess = () => { res = q.result; };
+    t.oncomplete = () => ok(res);
+    t.onerror = () => mal(t.error);
+    t.onabort = () => mal(t.error || new Error('No se pudo guardar en el teléfono (¿sin espacio?).'));
+  });
+}
+const dbGet = (s, k) => tx(s, 'readonly', (st) => st.get(k));
+const dbPut = (s, v, k) => tx(s, 'readwrite', (st) => (k === undefined ? st.put(v) : st.put(v, k)));
+const dbDel = (s, k) => tx(s, 'readwrite', (st) => st.delete(k));
+const dbAll = (s) => tx(s, 'readonly', (st) => st.getAll());
+
+// ─── estado ───────────────────────────────────────────────────
+let CFG = null;            // configuración del backend (plantillas, ítems, límites, norma, precios, equipos)
+let MANTS = [];            // mantenimientos guardados en este teléfono
+let COLA = [];             // envíos pendientes
+let vista = 'inicio', act = { mantId: null, eqId: null, paso: 'seg' };
+let pila = [];
+let token = null, tokenVence = 0, correo = '';
+let sincronizando = false, colaError = '', ultimoRed = '';
+let ARCH = {};             // caché en memoria de archivos (id → registro)
+let fotoDestino = null;    // a qué casilla va la foto que se está tomando
+let editMant = null;       // borrador de la cabecera en edición
+
+// ─── backend ──────────────────────────────────────────────────
+function errorRed(msg) { const e = new Error(msg); e.red = true; return e; }
+async function api(accion, datos, esLectura) {
+  if (window.__MOCK__) return window.__MOCK__(accion, datos || {});
+  if (!BACKEND_URL) throw new Error('La app aún no está conectada a su backend (falta BACKEND_URL).');
+  if (!token || Date.now() > tokenVence) { const e = new Error('Inicia sesión con Google para subir.'); e.sinSesion = true; throw e; }
+  const cuerpo = JSON.stringify(Object.assign({ accion: accion, token: token }, datos || {}));
+  let intentos = esLectura ? 2 : 1; // solo las lecturas se reintentan
+  while (true) {
+    let res;
+    try { res = await fetch(BACKEND_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo }); }
+    catch (e) { if (--intentos > 0) continue; throw errorRed('Sin conexión con el servidor.'); }
+    if (!res.ok) { if (--intentos > 0) continue; throw errorRed('Error ' + res.status + ' del servidor.'); }
+    const d = await res.json();
+    if (!d.ok) {
+      if (/sesi[oó]n|autoriza/i.test(d.error || '')) { token = null; tokenVence = 0; try { sessionStorage.removeItem('mt_tok'); } catch (e) {} }
+      throw new Error(d.error || 'Error del servidor.');
+    }
+    return d;
+  }
+}
+
+// ─── sesión de Google ─────────────────────────────────────────
+let clienteToken = null;
+function iniciarSesion() {
+  if (window.__MOCK__) { token = 'MOCK'; tokenVence = Date.now() + 3600e3; correo = 'prueba@senercom.cl'; despuesDeSesion(); return; }
+  if (typeof google === 'undefined' || !google.accounts) { $('gate-msg').innerHTML = '<div class="aviso err">No se pudo cargar el inicio de sesión de Google. Revisa la conexión.</div>'; return; }
+  const btn = $('btn-login'); btn.disabled = true;
+  clienteToken = clienteToken || google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID, scope: SCOPES, hd: 'senercom.cl',
+    callback: async (resp) => {
+      btn.disabled = false;
+      if (resp.error) { $('gate-msg').innerHTML = '<div class="aviso err">' + esc(resp.error) + '</div>'; return; }
+      token = resp.access_token; tokenVence = Date.now() + (Number(resp.expires_in || 3600) - 120) * 1000;
+      try { sessionStorage.setItem('mt_tok', JSON.stringify({ t: token, v: tokenVence })); } catch (e) {}
+      try {
+        const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token } }).then((r) => r.json());
+        correo = String(u.email || '').toLowerCase(); localStorage.setItem('mt_correo', correo);
+      } catch (e) {}
+      despuesDeSesion();
+    },
+    error_callback: () => { btn.disabled = false; }
+  });
+  clienteToken.requestAccessToken({ prompt: '', hint: localStorage.getItem('mt_correo') || undefined });
+}
+async function despuesDeSesion() {
+  $('gate-msg').innerHTML = '';
+  try { await cargarConfig(); }
+  catch (e) {
+    if (!CFG) { $('gate-msg').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; return; }
+    avisar('No se pudo actualizar la configuración: ' + e.message + '\nSe usa la guardada en el teléfono.');
+  }
+  $('gate').style.display = 'none';
+  render(); pintarEstado(); abrirPlantillaInicial(); sincronizar();
+}
+function trabajarSinConexion() { $('gate').style.display = 'none'; render(); pintarEstado(); abrirPlantillaInicial(); }
+async function cargarConfig() {
+  cargando(true, 'Cargando checklist…');
+  try {
+    const d = await api('config', {}, true);
+    d.guardado = new Date().toLocaleString('es-CL');
+    CFG = d; indexar(); await dbPut('kv', d, 'config');
+  } finally { cargando(false); }
+}
+function indexar() {
+  (CFG.plantillas || []).forEach((p) => { p.rev = sinApos(p.rev); [p.procedimiento].concat(p.apoyo || []).forEach((x) => { if (x) x.rev = sinApos(x.rev); }); });
+  CFG._norma = {}; (CFG.norma || []).forEach((n) => { CFG._norma[String(n.ITEM)] = n; });
+  CFG._lim = {}; (CFG.limites || []).forEach((l) => { CFG._lim[String(l.ID)] = l; });
+  CFG._precio = {}; (CFG.precios || []).forEach((p) => { CFG._precio[String(p.COD_PRECIO)] = p; });
+}
+
+// ─── plantillas e ítems ───────────────────────────────────────
+function plantillaDe(c) { return ((CFG && CFG.plantillas) || []).find((p) => p.codigo === c); }
+function itemsDe(pl) {
+  if (!pl || !CFG) return [];
+  const k = pl.codigo + ' REV ' + pl.rev;
+  let it = CFG.items.filter((i) => String(i.PLANTILLA) === k);
+  if (!it.length) it = CFG.items.filter((i) => String(i.PLANTILLA).indexOf(pl.codigo + ' ') === 0);
+  return it.slice().sort((a, b) => Number(a.ORDEN) - Number(b.ORDEN));
+}
+function tiposDe(pl) { return pl.tipos && pl.tipos.length ? pl.tipos : (CFG.tiposTablero || []); }
+function nombreUnidad(pl) { return NOMBRES_UNIDAD[pl.unidad] || String(pl.unidad || 'equipo').toLowerCase(); }
+// Concordancia: «la central», «del tablero», «centrales», «esta sala»
+const FEM = ['CENTRAL', 'SALA', 'MALLA'];
+function plural(n) { return /[aeiouáéó]$/.test(n) ? n + 's' : n + 'es'; }
+function delU(pl) { return (FEM.indexOf(pl.unidad) >= 0 ? 'de la ' : 'del ') + nombreUnidad(pl); }
+function esteU(pl) { return (FEM.indexOf(pl.unidad) >= 0 ? 'esta ' : 'este ') + nombreUnidad(pl); }
+function primerU(pl) { return (FEM.indexOf(pl.unidad) >= 0 ? 'la primera ' : 'el primer ') + nombreUnidad(pl); }
+function itemsVisibles(m, eq) {
+  const tipo = String((eq.tablero && eq.tablero.tipo) || '').toUpperCase();
+  return itemsDe(plantillaDe(m.plantilla)).filter((it) => !it.SOLO_TIPO || String(it.SOLO_TIPO).toUpperCase() === tipo);
+}
+function secciones(items) { const s = []; items.forEach((it) => { if (s.indexOf(it.SECCION) < 0) s.push(it.SECCION); }); return s; }
+const nombreSeccion = (s) => { s = String(s).replace(/_/g, ' ').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// ─── límites (semáforo) ───────────────────────────────────────
+function cumple(expr, v, lid) {
+  expr = String(expr || '').trim(); if (!expr) return null;
+  let m;
+  if ((m = /^fuera de ±\s*([\d.,]+)\s*%/.exec(expr))) { const n = NOMINAL[lid]; return n ? Math.abs(v - n) / n * 100 > numero(m[1]) : null; }
+  if ((m = /^±\s*([\d.,]+)\s*%\s*a\s*±\s*([\d.,]+)\s*%/.exec(expr))) { const n = NOMINAL[lid]; if (!n) return null; const d = Math.abs(v - n) / n * 100; return d > numero(m[1]) && d <= numero(m[2]); }
+  if ((m = /^±\s*([\d.,]+)\s*%/.exec(expr))) { const n = NOMINAL[lid]; return n ? Math.abs(v - n) / n * 100 <= numero(m[1]) : null; }
+  if ((m = /^(>=|<=|<|>)\s*([\d.,]+)/.exec(expr))) { const x = numero(m[2]); return m[1] === '>=' ? v >= x : m[1] === '<=' ? v <= x : m[1] === '<' ? v < x : v > x; }
+  if ((m = /^([\d.,]+)\s*-\s*([\d.,]+)/.exec(expr))) return v >= numero(m[1]) && v <= numero(m[2]);
+  return null;
+}
+function evaluar(lid, valor) {
+  const l = CFG && CFG._lim[lid];
+  if (!l || valor === '' || valor == null) return '';
+  const v = numero(valor); if (!isFinite(v)) return '';
+  const g = cumple(l.VERDE, v, lid); if (g === true) return 'V';
+  if (cumple(l.ROJO, v, lid) === true) return 'R';
+  if (cumple(l.AMARILLO, v, lid) === true) return 'A';
+  if (g === false) return l.AMARILLO ? 'A' : 'R';
+  return '';
+}
+const TXT_SEM = { V: 'Bien', A: 'Revisar', R: 'Fuera de rango' };
+function textoLimite(lid) { const l = CFG && CFG._lim[lid]; return l ? 'Verde ' + (l.VERDE || '—') + (l.AMARILLO ? ' · amarillo ' + l.AMARILLO : '') + ' · rojo ' + (l.ROJO || '—') + ' (' + (l.FUENTE || '') + ')' : ''; }
+function estadoDif(d) {
+  if (String(d.mitad || '').toUpperCase() === 'DISPARA' || String(d.dispara || '').toUpperCase() === 'NO') return 'R';
+  return d.t === '' || d.t == null ? '' : evaluar('L17', d.t);
+}
+
+// ─── hallazgos (se calculan de las respuestas) ────────────────
+function hall(eq, item, n, texto, obs) {
+  return {
+    id: idSeguro('H' + eq.id + '-' + item), item: String(item).slice(0, 20), clave: String(item),
+    descripcion: (n ? sinApos(n.TEXTO_CORTO) : texto) + (obs ? '. ' + obs : ''),
+    criticidad: n && ['A', 'M', 'B'].indexOf(String(n.CRITICIDAD)) >= 0 ? String(n.CRITICIDAD) : 'M',
+    valorizable: n ? String(n.VALORIZABLE).toUpperCase() === 'SI' : false, codPrecio: n ? String(n.COD_PRECIO || '') : '', cantidad: 1,
+    recomendacion: n ? String(n.RECOMENDACION || '') : '', referencia: n ? String(n.REFERENCIA || '') : '', porValidar: n ? String(n.ESTADO || '') : ''
+  };
+}
+function hallazgosDe(m, eq) {
+  const out = [];
+  itemsVisibles(m, eq).forEach((it) => {
+    const c = String(it.ITEM), r = eq.resp[c] || {}, sec = String(it.SECCION), n = CFG._norma[c];
+    if (it.TIPO === 'SNA' && r.r === 'NO') {
+      if (!n && (sec === 'SEGURIDAD' || SIN_HALLAZGO.indexOf(sec) >= 0)) return;
+      out.push(hall(eq, c, n, it.TEXTO, r.o));
+    }
+    if (it.TIPO === 'NUM' && it.LIMITE && evaluar(String(it.LIMITE), r.v) === 'R') {
+      out.push(hall(eq, c, n || CFG._norma[String(it.LIMITE)], it.TEXTO + ': ' + r.v + ' ' + (it.UNIDAD || ''), r.o));
+    }
+    if (it.TIPO === 'DIF') (eq.dif[c] || []).forEach((d, i) => {
+      if (estadoDif(d) === 'R') out.push(hall(eq, c + '-' + (i + 1), n || CFG._norma[String(it.LIMITE)], 'Diferencial ' + (d.circuito || i + 1) + ' no cumple la prueba', d.obs));
+    });
+    if (it.TIPO === 'TABLA_DISPOSITIVOS') (eq.disp || []).forEach((d, i) => {
+      if (d.actuacion === 'MAL' || d.senalizacion === 'MAL') {
+        out.push(hall(eq, c + '-' + (i + 1), CFG._norma['IX-' + d.tipo] || n, (d.dispositivo || 'Dispositivo ' + (i + 1)) + ' (' + d.tipo + ')' + (d.ubicacion ? ' en ' + d.ubicacion : '') + ' con falla', d.obs));
+      }
+    });
+  });
+  return out;
+}
+
+// ─── mantenimientos en el teléfono ────────────────────────────
+function mantActual() { return MANTS.find((m) => m.id === act.mantId); }
+function eqActual() { const m = mantActual(); return m && m.eqs.find((e) => e.id === act.eqId); }
+let tGuardar = null;
+function guardar(m, ya) {
+  m.actualizado = Date.now();
+  if (ya) return dbPut('mants', JSON.parse(JSON.stringify(m)));
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(() => { dbPut('mants', JSON.parse(JSON.stringify(m))).catch((e) => avisar(e.message)); }, 300);
+  return Promise.resolve();
+}
+function nuevoEquipo(m, datos) {
+  const eq = { id: idNuevo('E'), n: m.eqs.length + 1, tablero: Object.assign({ tag: '', nombre: '', tipo: '', ubicacion: '', gps: '', tension: '', fases: '', protA: '', protPolos: '', protCurva: '', protMarcaModelo: '', protKa: '', nCircuitos: '', codigoQr: '' }, datos || {}),
+    resp: {}, dif: {}, disp: [], muestras: [], horas: [], fotos: {}, fotosHall: {}, firmas: {}, firmantes: { tecnico: '', cliente: m.contactoCliente || '' }, estado: 'EN_CURSO', termo: [] };
+  m.eqs.push(eq);
+  return eq;
+}
+
+// ─── archivos (fotos y firmas) ────────────────────────────────
+async function archivo(id) { if (!id) return null; if (ARCH[id]) return ARCH[id]; const a = await dbGet('archivos', id); if (a) ARCH[id] = a; return a; }
+async function guardarArchivo(a) { ARCH[a.id] = a; await dbPut('archivos', a); }
+function comprimir(file, max) {
+  return new Promise((ok, mal) => {
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, (max || 1600) / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        ok({ data: c.toDataURL('image/jpeg', 0.72), w: c.width, h: c.height });
+      };
+      img.onerror = () => mal(new Error('No se pudo leer la imagen.'));
+      img.src = lector.result;
+    };
+    lector.onerror = () => mal(new Error('No se pudo leer el archivo.'));
+    lector.readAsDataURL(file);
+  });
+}
+// destino: {tipo:'FOTO_GENERAL'|…, hall:'A11', termo:{i, campo}}
+function pedirFoto(destino, galeria) { fotoDestino = destino; const inp = galeria ? $('inp-img') : $('inp-foto'); inp.value = ''; inp.click(); }
+async function fotoElegida(inp) {
+  const f = inp.files && inp.files[0]; if (!f || !fotoDestino) return;
+  const m = mantActual(), eq = eqActual(); if (!m || !eq) return;
+  const d = fotoDestino; fotoDestino = null;
+  try {
+    cargando(true, 'Guardando foto…');
+    const c = await comprimir(f, 1600);
+    const tipo = d.termo ? (d.termo.campo === 'ir' ? 'TERMO_IR' : 'TERMO_VISIBLE') : d.hall ? 'FOTO_HALLAZGO' : d.tipo;
+    const nombre = (d.hall ? 'Hallazgo ' + d.hall : d.termo ? tipo + ' punto ' + (d.termo.i + 1) : tipo.replace('FOTO_', 'Foto ')) + ' - ' + (eq.tablero.tag || 'equipo ' + eq.n);
+    const a = { id: idNuevo('F'), mantId: m.id, eqId: eq.id, tipo: tipo, nombre: nombre, mime: 'image/jpeg', data: c.data, w: c.w, h: c.h, url: '' };
+    await guardarArchivo(a);
+    if (d.termo) eq.termo[d.termo.i][d.termo.campo] = a.id;
+    else if (d.hall) eq.fotosHall[d.hall] = a.id;
+    else eq.fotos[d.tipo] = a.id;
+    await guardar(m, true);
+    render();
+  } catch (e) { avisar(e.message); } finally { cargando(false); }
+}
+function miniatura(id, tam) {
+  const a = ARCH[id];
+  if (!a) { if (id) archivo(id).then((x) => { if (x) document.querySelectorAll('[data-mini="' + id + '"]').forEach((el) => { el.outerHTML = miniatura(id, tam); }); }); return '<div class="vacio" data-mini="' + esc(id || '') + '">📷</div>'; }
+  return '<img src="' + a.data + '" alt="" style="' + (tam ? 'width:' + tam + 'px;height:' + tam + 'px' : '') + '">';
+}
+
+// ─── cola de envío ────────────────────────────────────────────
+async function refrescarCola() { COLA = await dbAll('cola'); pintarEstado(); }
+async function encolar(q) {
+  const cola = await dbAll('cola');
+  if (cola.some((x) => x.tipo === q.tipo && x.id === q.id && (q.tipo !== 'eq' || !!x.cerrado === !!q.cerrado))) return;
+  await dbPut('cola', q);
+  await refrescarCola();
+}
+async function encolarArchivosDe(m, eq, incluirPdf) {
+  const ids = [].concat(Object.values(eq.fotos), Object.values(eq.fotosHall), Object.values(eq.firmas)).filter(Boolean);
+  const vivos = new Set(hallazgosDe(m, eq).map((h) => h.clave));
+  for (const id of ids) {
+    const a = await archivo(id);
+    if (!a || a.url) continue;
+    if (a.tipo === 'FOTO_HALLAZGO' && !Object.keys(eq.fotosHall).some((k) => eq.fotosHall[k] === id && vivos.has(k))) continue;
+    await encolar({ tipo: 'arch', id: id, mantId: m.id, eqId: eq.id });
+  }
+  if (incluirPdf && eq.pdfArch) await encolar({ tipo: 'arch', id: eq.pdfArch, mantId: m.id, eqId: eq.id });
+}
+function payloadMant(m) {
+  return { id: m.id, fecha: m.fecha, plantilla: m.plantilla, obra: m.obra, rutCliente: m.rutCliente, cliente: m.cliente, contactoCliente: m.contactoCliente,
+    ingeniero: m.ingeniero, tecnicos: m.tecnicos, estado: m.estado, periodicidadMeses: m.periodicidadMeses, equipos: m.equipos };
+}
+async function payloadEq(m, eq, cerrado) {
+  const items = itemsVisibles(m, eq), resp = [], meds = [];
+  items.forEach((it) => {
+    const c = String(it.ITEM), r = eq.resp[c] || {};
+    if (it.TIPO === 'SNA') resp.push({ seccion: it.SECCION, item: c, respuesta: r.r || '', valor: '', obs: r.o || '' });
+    else if (it.TIPO === 'NUM') {
+      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: r.v == null ? '' : r.v, obs: r.o || '' });
+      if (r.v !== '' && r.v != null) meds.push({ item: c, valor: r.v, unidad: it.UNIDAD || '', estado: it.LIMITE ? evaluar(String(it.LIMITE), r.v) : '', limite: it.LIMITE || '' });
+    } else if (it.TIPO === 'DIF') {
+      const filas = eq.dif[c] || [];
+      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: filas.length + ' diferenciales probados, ' + filas.filter((d) => estadoDif(d) === 'R').length + ' con falla', obs: r.o || '' });
+      filas.forEach((d, i) => { if (d.t !== '' && d.t != null) meds.push({ item: (c + '-' + (i + 1)).slice(0, 20), valor: d.t, unidad: 'ms', estado: estadoDif(d), limite: 'L17' }); });
+    } else if (it.TIPO === 'TABLA_DISPOSITIVOS') {
+      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: (eq.disp || []).length + ' dispositivos probados', obs: r.o || '' });
+    } else if (it.TIPO === 'TABLA_MUESTRAS') {
+      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: (eq.muestras || []).length + ' muestras', obs: r.o || '' });
+    } else resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: r.v == null ? '' : r.v, obs: r.o || '' });
+  });
+  const hs = [];
+  for (const h of hallazgosDe(m, eq)) {
+    const a = await archivo(eq.fotosHall[h.clave]);
+    hs.push({ id: h.id, item: h.item, descripcion: h.descripcion, criticidad: h.criticidad, valorizable: h.valorizable, codPrecio: h.codPrecio, cantidad: h.cantidad, fotoUrl: a && a.url ? a.url : '' });
+  }
+  const pdf = await archivo(eq.pdfArch);
+  return { id: eq.id, mantId: m.id, n: eq.n, cerrado: !!cerrado, tablero: eq.tablero, respuestas: resp, mediciones: meds, hallazgos: hs,
+    horasMateriales: eq.horas, dispositivos: eq.disp, muestrasTierra: eq.muestras, pdfUrl: pdf && pdf.url ? pdf.url : '' };
+}
+async function enviar(q) {
+  const m = MANTS.find((x) => x.id === q.mantId);
+  if (!m) return;
+  if (q.tipo === 'mant') {
+    const d = await api('guardarMantenimiento', payloadMant(m));
+    m.carpetaUrl = d.carpetaUrl; m.carpeta = d.carpeta; m.subido = true;
+    await guardar(m, true);
+  } else if (q.tipo === 'eq') {
+    const eq = m.eqs.find((e) => e.id === q.id); if (!eq) return;
+    const d = await api('guardarTablero', await payloadEq(m, eq, q.cerrado));
+    eq.tablero.codigoQr = d.codigoQr; eq.carpetaUrl = d.carpetaUrl; eq.resultado = d.resultado; eq.subido = q.cerrado ? 'CERRADO' : 'AVANCE';
+    if (d.avisoCritico) eq.aviso = d.avisoCritico;
+    await guardar(m, true);
+  } else if (q.tipo === 'arch') {
+    const a = await archivo(q.id); if (!a || a.url) return;
+    const d = await api('subirArchivo', { id: a.id, mantId: a.mantId, tableroMantId: a.tipo === 'INFORME' ? '' : a.eqId, tipo: a.tipo, nombre: a.nombre, mime: a.mime, base64: a.data.split(',')[1] });
+    a.url = d.url; await guardarArchivo(a);
+  }
+}
+async function sincronizar(manual) {
+  if (sincronizando) return;
+  if (colaError && !manual) return;
+  await refrescarCola();
+  if (!COLA.length) { colaError = ''; pintarEstado(); return; }
+  if (!window.__MOCK__ && !navigator.onLine) { pintarEstado(); return; }
+  if (!token || Date.now() > tokenVence) { if (manual) iniciarSesionParaSubir(); pintarEstado(); return; }
+  sincronizando = true; colaError = ''; ultimoRed = ''; pintarEstado();
+  try {
+    while (true) {
+      const cola = await dbAll('cola'); if (!cola.length) break;
+      await enviar(cola[0]);
+      await dbDel('cola', cola[0].k);
+      await refrescarCola();
+    }
+  } catch (e) {
+    if (e.red) ultimoRed = e.message; else if (!e.sinSesion) colaError = e.message;
+  } finally {
+    sincronizando = false; await refrescarCola();
+    if (['inicio', 'mant', 'sync'].indexOf(vista) >= 0) render();
+  }
+}
+function iniciarSesionParaSubir() {
+  if (window.__MOCK__) { token = 'MOCK'; tokenVence = Date.now() + 3600e3; sincronizar(true); return; }
+  if (typeof google === 'undefined') { avisar('Sin conexión con Google. Intenta cuando tengas señal.'); return; }
+  const cb = despuesDeSesion; // reutiliza el mismo flujo
+  despuesDeSesion = async function () { despuesDeSesion = cb; $('gate').style.display = 'none'; pintarEstado(); sincronizar(true); };
+  iniciarSesion();
+}
+function pintarEstado() {
+  const p = $('pill'); const n = COLA.length;
+  if (sincronizando) { p.className = 'pill pend'; p.textContent = '⟳ Subiendo… (' + n + ')'; }
+  else if (colaError) { p.className = 'pill err'; p.textContent = '⚠ Error al subir (' + n + ')'; }
+  else if (!n) { p.className = 'pill ok'; p.textContent = '● Todo subido'; }
+  else if (!window.__MOCK__ && !navigator.onLine) { p.className = 'pill pend'; p.textContent = '● Sin señal · ' + n + ' por subir'; }
+  else if (!token || Date.now() > tokenVence) { p.className = 'pill pend'; p.textContent = '● ' + n + ' por subir · iniciar sesión'; }
+  else { p.className = 'pill pend'; p.textContent = '● ' + n + ' por subir'; }
+}
+window.addEventListener('online', () => { pintarEstado(); sincronizar(); });
+window.addEventListener('offline', pintarEstado);
+setInterval(() => { if (COLA.length && !colaError) sincronizar(); }, 60000);
+
+// ─── navegación ───────────────────────────────────────────────
+function ir(v, params, sinHistorial) {
+  if (!sinHistorial) { pila.push({ v: vista, a: Object.assign({}, act) }); history.pushState({ n: pila.length }, ''); }
+  vista = v; Object.assign(act, params || {});
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', () => { const p = pila.pop(); if (p) { vista = p.v; act = p.a; render(); } });
+function render() {
+  document.querySelectorAll('#menu button').forEach((b) => b.classList.toggle('on', b.dataset.v === vista || (b.dataset.v === 'inicio' && ['mant', 'eq', 'etiqueta'].indexOf(vista) >= 0)));
+  const m = mantActual();
+  $('h-sub').textContent = m && ['mant', 'eq', 'etiqueta', 'cabecera'].indexOf(vista) >= 0 ? (m.obra + ' · ' + (m.cliente || '')) : (correo || 'SENERCOM Ltda.');
+  const pl = m && plantillaDe(m.plantilla);
+  $('h-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP + (pl && ['mant', 'eq'].indexOf(vista) >= 0 ? ' · ' + pl.codigo + ' REV ' + pl.rev : '');
+  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta }[vista] || vInicio;
+  $('main').innerHTML = f();
+  if (vista === 'eq' && act.paso === 'cie') prepararFirmas();
+}
+
+// ─── vista: inicio ────────────────────────────────────────────
+function vInicio() {
+  if (!CFG) return '<div class="card"><div class="aviso err">Aún no hay checklist guardados en este teléfono. Inicia sesión con conexión una vez.</div></div>';
+  const enCurso = MANTS.filter((m) => m.estado !== 'CERRADO').sort((a, b) => b.actualizado - a.actualizado);
+  const cerrados = MANTS.filter((m) => m.estado === 'CERRADO').sort((a, b) => b.actualizado - a.actualizado);
+  const fila = (m) => {
+    const pl = plantillaDe(m.plantilla) || { nombre: m.plantilla, unidad: 'EQUIPO' };
+    const cerr = m.eqs.filter((e) => e.estado === 'CERRADO').length;
+    const pend = COLA.filter((q) => q.mantId === m.id).length;
+    return '<div class="lista-item" onclick="abrirMant(\'' + m.id + '\')"><div><div class="t">' + esc(m.obra) + ' · ' + esc(m.cliente) + '</div>' +
+      '<div class="s">' + esc(m.plantilla) + ' ' + esc(pl.nombre) + ' · ' + dma(m.fecha) + '</div></div>' +
+      '<div class="d"><div class="chip ' + (m.estado === 'CERRADO' ? 'V' : 'teal') + '">' + cerr + '/' + m.eqs.length + ' ' + esc(m.eqs.length === 1 ? nombreUnidad(pl) : plural(nombreUnidad(pl))) + '</div>' +
+      (pend ? '<div class="s" style="color:var(--amb)">' + pend + ' por subir</div>' : m.subido ? '<div class="s" style="color:var(--verde)">subido</div>' : '') + '</div></div>';
+  };
+  const activas = CFG.plantillas.filter((p) => p.activa).length;
+  return '<div class="card"><h3>Mantenimientos en curso<span class="der">' + enCurso.length + '</span></h3>' +
+    (enCurso.length ? enCurso.map(fila).join('') : '<div class="vacio-grande">No hay mantenimientos en curso en este teléfono.<br><br><button class="btn" onclick="nuevoMant()">＋ Nuevo mantenimiento</button></div>') + '</div>' +
+    (cerrados.length ? '<div class="card"><h3>Cerrados en este teléfono<span class="der">' + cerrados.length + '</span></h3>' + cerrados.map(fila).join('') + '</div>' : '') +
+    '<div class="nota">' + activas + ' checklist activos · configuración del ' + esc(CFG.guardado || '') + (window.__MOCK__ ? ' · <b>MODO PRUEBA (backend simulado)</b>' : '') + '</div>';
+}
+function abrirMant(id) { ir('mant', { mantId: id, eqId: null }); }
+
+// ─── vista: cabecera (nuevo o editar) ─────────────────────────
+function nuevoMant() {
+  if (!CFG) { avisar('Primero inicia sesión con conexión para cargar los checklist.'); return; }
+  editMant = { id: idNuevo('M'), fecha: hoyYmd(), plantilla: '', obra: '', obraNombre: '', rutCliente: '', cliente: '', contactoCliente: '', ingeniero: '',
+    tecnicos: correo ? [correo.split('@')[0]] : [], periodicidadMeses: Number((CFG.config || {}).PERIODICIDAD_DEFECTO_MESES) || 12, equipos: [], estado: 'EN_CURSO', eqs: [], nuevo: true };
+  ir('nuevo');
+}
+function editarCabecera() { editMant = JSON.parse(JSON.stringify(mantActual())); ir('cabecera'); }
+function procHtml(pl) {
+  if (!pl) return '';
+  if (!pl.procedimiento) return '<div class="aviso err">Este checklist no tiene procedimiento con link: no se puede usar.</div>';
+  const p = pl.procedimiento;
+  return '<div class="proc"><span style="font-size:22px">📄</span><div style="flex:1"><b>' + esc(p.codigo) + ' REV ' + esc(p.rev) + '</b> · ' + esc(p.nombre) +
+    (pl.apoyo && pl.apoyo.length ? '<div class="apoyo">Apoyo: ' + pl.apoyo.map((a) => '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.codigo) + '</a>').join(' · ') + '</div>' : '') +
+    '</div><a href="' + esc(p.link) + '" target="_blank" rel="noopener">Abrir ↗</a></div>';
+}
+function vCabecera() {
+  const e = editMant; if (!e) return vInicio();
+  const pl = plantillaDe(e.plantilla);
+  const opts = CFG.plantillas.map((p) => '<option value="' + esc(p.codigo) + '"' + (p.codigo === e.plantilla ? ' selected' : '') + (p.activa ? '' : ' disabled') + '>' +
+    esc(p.codigo) + ' · ' + esc(p.nombre) + (p.activa ? '' : ' (por cargar)') + '</option>').join('');
+  const equipos = (CFG.equipos || []).map((q) => {
+    const vence = String(q.CALIBRACION_HASTA || '').slice(0, 10), venc = vence && vence < e.fecha;
+    return '<label class="fila" style="padding:6px 0;font-size:13.5px"><input type="checkbox" ' + (e.equipos.indexOf(String(q.EQUIPO_ID)) >= 0 ? 'checked' : '') +
+      ' onchange="marcarEquipoMedicion(\'' + esc(q.EQUIPO_ID) + '\',this.checked)"><span>' + esc(q.EQUIPO) + ' · ' + esc(q.MARCA_MODELO || '') + ' <span class="mono" style="font-size:11px">' + esc(q.SERIE || '') + '</span>' +
+      (vence ? ' <span class="chip ' + (venc ? 'R' : 'V') + '">calibración ' + (venc ? 'VENCIDA ' : 'hasta ') + esc(dma(vence)) + '</span>' : ' <span class="chip am">sin fecha de calibración</span>') + '</span></label>';
+  }).join('');
+  return '<div class="card"><h3>' + (e.nuevo ? 'Nuevo mantenimiento' : 'Datos del mantenimiento') + '</h3>' +
+    '<label class="f">Checklist (formulario ISO)</label><select ' + (e.nuevo ? '' : 'disabled') + ' onchange="editMant.plantilla=this.value;render()"><option value="">Elegir…</option>' + opts + '</select>' +
+    (pl ? '<div style="margin-top:10px">' + procHtml(pl) + '</div>' : '') +
+    '<div class="grid2"><div><label class="f">Código de la obra (presupuesto)</label><div class="fila" style="flex-wrap:nowrap"><input class="mono" value="' + esc(e.obra) + '" placeholder="006-002-O26-PS" onchange="editMant.obra=normalizarCodigo(this.value);this.value=editMant.obra;editMant.obraNombre=\'\'">' +
+    '<button class="btn sec chico" onclick="verificarObra(this)">Verificar</button></div>' + (e.obraNombre ? '<div class="nota" style="color:var(--verde)">✔ ' + esc(e.obraNombre) + '</div>' : '') + '</div>' +
+    '<div><label class="f">Fecha</label><input type="date" value="' + esc(e.fecha) + '" onchange="editMant.fecha=this.value"></div></div>' +
+    '<div class="grid2"><div><label class="f">RUT del cliente</label><input value="' + esc(e.rutCliente) + '" placeholder="77118789-7" onchange="editMant.rutCliente=normalizarRut(this.value);this.value=editMant.rutCliente"></div>' +
+    '<div><label class="f">Cliente</label><input value="' + esc(e.cliente) + '" onchange="editMant.cliente=this.value.trim()"></div></div>' +
+    '<div class="grid2"><div><label class="f">Contacto del cliente (quien recibe y firma)</label><input value="' + esc(e.contactoCliente) + '" onchange="editMant.contactoCliente=this.value.trim()"></div>' +
+    '<div><label class="f">Ingeniero a cargo (correo @senercom.cl)</label><input type="email" value="' + esc(e.ingeniero) + '" placeholder="nombre@senercom.cl" onchange="editMant.ingeniero=this.value.trim().toLowerCase()"></div></div>' +
+    '<div class="grid2"><div><label class="f">Técnicos (separados por coma)</label><input value="' + esc(e.tecnicos.join(', ')) + '" onchange="editMant.tecnicos=this.value.split(\',\').map(s=>s.trim()).filter(Boolean)"></div>' +
+    '<div><label class="f">Próxima mantención en (meses)</label><input type="number" min="1" max="60" value="' + esc(e.periodicidadMeses) + '" onchange="editMant.periodicidadMeses=Number(this.value)||12"></div></div>' +
+    '</div><div class="card"><h3>Equipos de medición usados</h3>' + (equipos || '<div class="nota">No hay equipos de medición cargados en la hoja EQUIPOS_MEDICION.</div>') +
+    '<div class="nota" style="margin-top:6px">El informe muestra el equipo, su serie y la calibración; si está vencida, lo advierte.</div></div>' +
+    '<div id="cab-err"></div><div class="fila"><button class="btn" onclick="guardarCabecera(this)">' + (e.nuevo ? 'Crear mantenimiento' : 'Guardar cambios') + '</button>' +
+    '<button class="btn sec" onclick="history.back()">Cancelar</button></div>';
+}
+function marcarEquipoMedicion(id, on) { const l = editMant.equipos.filter((x) => x !== id); if (on) l.push(id); editMant.equipos = l; }
+async function verificarObra(btn) {
+  const c = editMant.obra; if (!c) { avisar('Escribe el código de la obra.'); return; }
+  btn.disabled = true;
+  try { const d = await api('verificarObra', { obra: c }, true); editMant.obraNombre = d.nombre + (d.aviso ? ' · ' + d.aviso : ''); render(); }
+  catch (e) { avisar(e.sinSesion || e.red ? 'Sin conexión: la obra se verificará al subir.' : e.message); }
+  finally { btn.disabled = false; }
+}
+async function guardarCabecera(btn) {
+  const e = editMant, errs = [];
+  const pl = plantillaDe(e.plantilla);
+  if (!pl || !pl.activa) errs.push('Elige un checklist activo.');
+  if (!/^[0-9A-Z][0-9A-Z-]{4,40}$/.test(e.obra || '')) errs.push('Escribe el código de la obra (ej. 006-002-O26-PS).');
+  if (!rutValido(e.rutCliente)) errs.push('RUT del cliente no válido.');
+  if (!e.cliente) errs.push('Falta el nombre del cliente.');
+  if (e.ingeniero && e.ingeniero.split('@')[1] !== 'senercom.cl') errs.push('El ingeniero a cargo debe tener correo @senercom.cl.');
+  if (!e.tecnicos.length) errs.push('Indica al menos un técnico.');
+  if (errs.length) { $('cab-err').innerHTML = '<div class="aviso err">' + errs.map(esc).join('<br>') + '</div>'; return; }
+  btn.disabled = true;
+  try {
+    const nuevo = e.nuevo; delete e.nuevo;
+    const i = MANTS.findIndex((x) => x.id === e.id);
+    e.actualizado = Date.now();
+    if (i >= 0) MANTS[i] = e; else MANTS.push(e);
+    await guardar(e, true);
+    await encolar({ tipo: 'mant', id: e.id, mantId: e.id });
+    act.mantId = e.id;
+    pila.pop(); vista = 'mant'; render(); sincronizar();
+    if (nuevo) cargarHistorial(true);
+  } catch (err) { $('cab-err').innerHTML = '<div class="aviso err">' + esc(err.message) + '</div>'; btn.disabled = false; }
+}
+async function cargarHistorial(silencioso) {
+  const m = mantActual(); if (!m) return;
+  try {
+    const d = await api('historial', { rutCliente: m.rutCliente }, true);
+    m.historial = { tableros: d.tableros || [], hallazgosAbiertos: d.hallazgosAbiertos || [], medicionesAnteriores: d.medicionesAnteriores || {}, fecha: new Date().toLocaleString('es-CL') };
+    await guardar(m, true); if (vista === 'mant') render();
+  } catch (e) { if (!silencioso) avisar(e.sinSesion || e.red ? 'Sin conexión: el historial se puede cargar después.' : e.message); }
+}
+
+// ─── vista: mantenimiento (lista de equipos) ──────────────────
+function vMant() {
+  const m = mantActual(); if (!m) return vInicio();
+  const pl = plantillaDe(m.plantilla), un = nombreUnidad(pl);
+  const filas = m.eqs.map((eq) => {
+    const hs = hallazgosDe(m, eq), nA = hs.filter((h) => h.criticidad === 'A').length;
+    return '<div class="lista-item" onclick="abrirEq(\'' + eq.id + '\')"><div class="mono" style="color:var(--gt);min-width:24px">' + eq.n + '</div><div><div class="t">' + esc(eq.tablero.tag || '(sin TAG)') + '</div>' +
+      '<div class="s">' + esc(eq.tablero.tipo || '') + (eq.tablero.ubicacion ? ' · ' + esc(eq.tablero.ubicacion) : '') + (eq.tablero.codigoQr ? ' · <span class="mono">' + esc(eq.tablero.codigoQr) + '</span>' : '') + '</div></div>' +
+      '<div class="d">' + (eq.estado === 'CERRADO' ? '<span class="chip V">cerrado</span>' : '<span class="chip am">en curso</span>') +
+      (hs.length ? '<div class="s">' + hs.length + ' hallazgo' + (hs.length > 1 ? 's' : '') + (nA ? ' · <b style="color:var(--rojo)">' + nA + ' crítico' + (nA > 1 ? 's' : '') + '</b>' : '') + '</div>' : '') + '</div></div>';
+  }).join('');
+  const usados = new Set(m.eqs.map((e) => e.tablero.codigoQr).filter(Boolean));
+  const tipos = tiposDe(pl);
+  const prev = ((m.historial && m.historial.tableros) || []).filter((t) => !usados.has(t.CODIGO_QR) && (!tipos.length || tipos.indexOf(String(t.TIPO).toUpperCase()) >= 0));
+  const abiertos = (m.historial && m.historial.hallazgosAbiertos) || [];
+  const cerrados = m.eqs.filter((e) => e.estado === 'CERRADO').length;
+  return procHtml(pl) +
+    '<div class="card"><h3>' + esc(pl ? pl.nombre : m.plantilla) + '<span class="der"><button class="lnk" onclick="editarCabecera()">Editar datos</button></span></h3>' +
+    '<div class="nota">Obra <b class="mono">' + esc(m.obra) + '</b> · ' + esc(m.cliente) + ' (' + esc(m.rutCliente) + ') · ' + dma(m.fecha) + '<br>Técnicos: ' + esc(m.tecnicos.join(', ')) +
+    (m.ingeniero ? ' · Ingeniero: ' + esc(m.ingeniero) : '') + (m.carpetaUrl ? '<br><a href="' + esc(m.carpetaUrl) + '" target="_blank" rel="noopener">Carpeta en Drive ↗</a>' : '<br><span style="color:var(--amb)">La carpeta en Drive se crea al subir.</span>') + '</div></div>' +
+    '<div class="card"><h3>' + esc(plural(un).charAt(0).toUpperCase() + plural(un).slice(1)) + ' de este mantenimiento<span class="der">' + cerrados + '/' + m.eqs.length + ' cerrados</span></h3>' +
+    (filas || '<div class="vacio-grande">Agrega ' + esc(primerU(pl)) + '.</div>') +
+    (m.estado !== 'CERRADO' ? '<div class="fila" style="margin-top:10px"><button class="btn" onclick="agregarEq()">＋ Agregar ' + esc(un) + '</button></div>' : '') + '</div>' +
+    (prev.length && m.estado !== 'CERRADO' ? '<div class="card"><h3>Del historial del cliente<span class="der">toca para precargar</span></h3>' + prev.map((t) =>
+      '<div class="lista-item" onclick="agregarEq(\'' + esc(t.CODIGO_QR) + '\')"><div><div class="t">' + esc(sinApos(t.TAG)) + '</div><div class="s">' + esc(t.TIPO) + ' · ' + esc(sinApos(t.UBICACION)) +
+      ' · <span class="mono">' + esc(t.CODIGO_QR) + '</span></div></div><div class="d s">última: ' + esc(sinApos(t.ULTIMA_MANT) || '—') + '<br>' + esc(t.RESULTADO_ULTIMA || '') + '</div></div>').join('') + '</div>' : '') +
+    (abiertos.length ? '<div class="card"><h3>Hallazgos abiertos del cliente<span class="der">' + abiertos.length + '</span></h3>' + abiertos.map((h) =>
+      '<div class="lista-item" style="cursor:default"><span class="chip ' + esc(h.CRITICIDAD) + '">' + esc(h.CRITICIDAD) + '</span><div><div style="font-size:13px">' + esc(sinApos(h.DESCRIPCION)) + '</div><div class="s">' + esc(h.CODIGO_QR) + ' · ' + esc(sinApos(h.FECHA)) +
+      ' · ' + esc(h.ESTADO) + (h.PRESUPUESTO ? ' ' + esc(h.PRESUPUESTO) : '') + '</div></div><div class="d"><select style="font-size:12px;padding:5px" onchange="estadoHallazgo(\'' + esc(h.ID_HALLAZGO) + '\',this)"><option value="">Cambiar…</option><option>COTIZADO</option><option>EJECUTADO</option><option>RECHAZADO</option></select></div></div>').join('') + '</div>' : '') +
+    '<div class="fila">' + (!m.historial ? '<button class="btn sec chico" onclick="cargarHistorial()">Cargar historial del cliente</button>' : '<span class="nota">Historial del ' + esc(m.historial.fecha) + ' <button class="lnk" onclick="cargarHistorial()">actualizar</button></span>') +
+    (m.estado !== 'CERRADO' && m.eqs.length && cerrados === m.eqs.length ? '<button class="btn" onclick="cerrarMant()">Cerrar mantenimiento</button>' : '') +
+    (m.estado === 'CERRADO' && !COLA.some((q) => q.mantId === m.id) ? '<button class="btn sec chico" onclick="quitarMant()">Quitar del teléfono</button>' : '') + '</div>';
+}
+async function estadoHallazgo(id, sel) {
+  const estado = sel.value; if (!estado) return;
+  let ppto = '';
+  if (estado === 'COTIZADO') { ppto = prompt('Código del presupuesto (ej. 006-010-O26-PS):') || ''; if (!ppto) { sel.value = ''; return; } }
+  sel.disabled = true;
+  try { await api('cambiarEstadoHallazgo', { idHallazgo: id, estado: estado, presupuesto: normalizarCodigo(ppto) }); await cargarHistorial(true); }
+  catch (e) { avisar(e.sinSesion || e.red ? 'Necesitas conexión para cambiar el estado.' : e.message); sel.disabled = false; sel.value = ''; }
+}
+async function agregarEq(qr) {
+  const m = mantActual(); let datos = {};
+  if (qr) {
+    const t = m.historial.tableros.find((x) => x.CODIGO_QR === qr);
+    datos = { tag: sinApos(t.TAG), nombre: sinApos(t.NOMBRE), tipo: String(t.TIPO || '').toUpperCase(), ubicacion: sinApos(t.UBICACION), gps: sinApos(t.GPS), tension: sinApos(t.TENSION), fases: sinApos(t.FASES),
+      protA: t.PROT_A, protPolos: sinApos(t.PROT_POLOS), protCurva: sinApos(t.PROT_CURVA), protMarcaModelo: sinApos(t.PROT_MARCA_MODELO), protKa: t.PROT_KA, nCircuitos: t.N_CIRCUITOS, codigoQr: qr };
+  }
+  const eq = nuevoEquipo(m, datos);
+  await guardar(m, true);
+  const pl = plantillaDe(m.plantilla);
+  ir('eq', { eqId: eq.id, paso: itemsDe(pl).some((i) => i.SECCION === 'SEGURIDAD') ? 'seg' : 'id' });
+}
+function abrirEq(id) {
+  const m = mantActual(), eq = m.eqs.find((e) => e.id === id);
+  ir('eq', { eqId: id, paso: eq.estado === 'CERRADO' ? 'cie' : (seguridadOk(m, eq) ? 'chk' : 'seg') });
+}
+async function cerrarMant() {
+  const m = mantActual();
+  if (!confirm('¿Cerrar el mantenimiento ' + m.obra + '? Ya no se podrán agregar equipos.')) return;
+  m.estado = 'CERRADO'; await guardar(m, true); await encolar({ tipo: 'mant', id: m.id, mantId: m.id });
+  render(); sincronizar();
+}
+async function quitarMant() {
+  const m = mantActual();
+  if (!confirm('Se borra del teléfono la copia local de ' + m.obra + ' (ya está subida a Drive y a la planilla). ¿Seguir?')) return;
+  const ids = []; m.eqs.forEach((eq) => { ids.push(...Object.values(eq.fotos), ...Object.values(eq.fotosHall), ...Object.values(eq.firmas), eq.pdfArch); (eq.termo || []).forEach((t) => ids.push(t.ir, t.vis)); });
+  for (const id of ids.filter(Boolean)) { await dbDel('archivos', id); delete ARCH[id]; }
+  await dbDel('mants', m.id); MANTS = MANTS.filter((x) => x.id !== m.id);
+  ir('inicio', { mantId: null });
+}
+
+// ─── vista: equipo ────────────────────────────────────────────
+function seguridadOk(m, eq) {
+  return itemsVisibles(m, eq).filter((it) => it.SECCION === 'SEGURIDAD').every((it) => {
+    const r = eq.resp[it.ITEM] || {};
+    if (!r.r) return false;
+    if (r.r === 'NO' && !CFG._norma[it.ITEM]) return false;
+    if (String(it.OBS_OBLIGATORIA).toUpperCase() === 'SI' && r.r === 'SI' && !r.o) return false;
+    return true;
+  });
+}
+function pasosDe(m, eq) {
+  const pl = plantillaDe(m.plantilla), its = itemsVisibles(m, eq), p = [];
+  if (its.some((i) => i.SECCION === 'SEGURIDAD')) p.push(['seg', '1 Seguridad']);
+  p.push(['id', (p.length + 1) + ' Identificación'], ['chk', (p.length + 2) + ' Checklist'], ['cie', (p.length + 3) + ' Cierre']);
+  if (pl.unidad === 'TABLERO') p.push(['termo', '🌡 Termografía']);
+  return p;
+}
+function vEquipo() {
+  const m = mantActual(), eq = eqActual(); if (!m || !eq) return vMant();
+  const pl = plantillaDe(m.plantilla), segOk = seguridadOk(m, eq);
+  const pasos = pasosDe(m, eq);
+  if (!pasos.some((p) => p[0] === act.paso)) act.paso = pasos[0][0];
+  if (!segOk && ['chk', 'cie'].indexOf(act.paso) >= 0 && eq.estado !== 'CERRADO') act.paso = 'seg';
+  const barra = '<div class="pasos">' + pasos.map((p) => '<button class="' + (p[0] === act.paso ? 'on' : '') + '"' + (!segOk && ['chk', 'cie'].indexOf(p[0]) >= 0 && eq.estado !== 'CERRADO' ? ' disabled title="Completa el paso de seguridad"' : '') +
+    ' onclick="act.paso=\'' + p[0] + '\';render();window.scrollTo(0,0)">' + p[1] + '</button>').join('') + '</div>';
+  const cab = '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← ' + esc(m.obra) + '</button><span class="nota" style="margin-left:auto">' + esc(nombreUnidad(pl)) + ' ' + eq.n +
+    (eq.tablero.tag ? ' · <b>' + esc(eq.tablero.tag) + '</b>' : '') + (eq.estado === 'CERRADO' ? ' · <span class="chip V">cerrado</span>' : '') + '</span></div>';
+  let cuerpo = '';
+  if (act.paso === 'seg') cuerpo = pSeguridad(m, eq, segOk);
+  else if (act.paso === 'id') cuerpo = pIdentificacion(m, eq, pl);
+  else if (act.paso === 'chk') cuerpo = pChecklist(m, eq);
+  else if (act.paso === 'cie') cuerpo = pCierre(m, eq, pl);
+  else if (act.paso === 'termo') cuerpo = pTermo(m, eq);
+  return cab + procHtml(pl) + barra + (eq.estado === 'CERRADO' && act.paso !== 'termo' ? '<fieldset disabled style="border:0;padding:0;margin:0">' + cuerpo + '</fieldset>' + accionesCerrado(m, eq) : cuerpo);
+}
+function sigPaso(p) { return '<div class="fila" style="margin-top:4px"><button class="btn" onclick="act.paso=\'' + p + '\';render();window.scrollTo(0,0)">Siguiente →</button></div>'; }
+function pSeguridad(m, eq, ok) {
+  const its = itemsVisibles(m, eq).filter((i) => i.SECCION === 'SEGURIDAD');
+  return '<div class="card"><h3>Paso previo de seguridad</h3><div class="nota" style="margin-bottom:6px">Sin este paso no se abre el checklist. Un «NO» detiene el trabajo hasta resolverlo.</div>' +
+    its.map((it) => itemHtml(m, eq, it)).join('') + '</div>' +
+    (ok ? '<div class="aviso ok">✔ Paso de seguridad completo.</div>' + sigPaso('id') : '<div class="aviso amb">Responde todo. Un «NO» (salvo los que son hallazgo) o un dato obligatorio vacío no deja seguir.</div>');
+}
+function campo(lbl, k, eq, extra) {
+  return '<div><label class="f">' + lbl + '</label><input value="' + esc(eq.tablero[k]) + '" ' + (extra || '') + ' oninput="datoEq(\'' + k + '\',this.value)"></div>';
+}
+function pIdentificacion(m, eq, pl) {
+  const t = eq.tablero, tipos = tiposDe(pl), esTab = pl.unidad === 'TABLERO';
+  return '<div class="card"><h3>Identificación ' + esc(delU(pl)) + (t.codigoQr ? '<span class="der mono">' + esc(t.codigoQr) + '</span>' : '') + '</h3>' +
+    '<div class="grid2">' + campo('TAG o nombre corto *', 'tag', eq, 'maxlength="40" placeholder="' + (esTab ? 'TDA-01' : 'Identificador') + '"') +
+    '<div><label class="f">Tipo *</label><select onchange="datoEq(\'tipo\',this.value,true)"><option value="">Elegir…</option>' + tipos.map((x) => '<option' + (x === t.tipo ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div></div>' +
+    '<div class="grid2">' + campo('Nombre o descripción', 'nombre', eq) + campo('Ubicación', 'ubicacion', eq, 'placeholder="Edificio, piso, sala"') + '</div>' +
+    '<label class="f">GPS</label><div class="fila" style="flex-wrap:nowrap"><input class="mono" value="' + esc(t.gps) + '" oninput="datoEq(\'gps\',this.value)" id="inp-gps"><button class="btn sec chico" onclick="tomarGps()">📍 Tomar</button></div>' +
+    (esTab ? '<div class="grid2">' + campo('Tensión (V)', 'tension', eq, 'inputmode="decimal"') + campo('N° de fases', 'fases', eq, 'inputmode="numeric"') + '</div>' +
+      '<div class="grid2">' + campo('Protección general (A)', 'protA', eq, 'inputmode="decimal"') + campo('Polos', 'protPolos', eq, 'inputmode="numeric"') + '</div>' +
+      '<div class="grid2">' + campo('Curva', 'protCurva', eq, 'placeholder="C"') + campo('Poder de corte (kA)', 'protKa', eq, 'inputmode="decimal"') + '</div>' +
+      '<div class="grid2">' + campo('Marca y modelo de la protección', 'protMarcaModelo', eq) + campo('N° de circuitos', 'nCircuitos', eq, 'inputmode="numeric"') + '</div>'
+      : '<div class="grid2">' + campo('Marca y modelo', 'protMarcaModelo', eq) + '<div></div></div>') +
+    '</div><div class="card"><h3>Fotos</h3>' + fotoSlot(eq, 'FOTO_GENERAL', 'Foto general *') +
+    (esTab ? fotoSlot(eq, 'FOTO_CERRADO', 'Tablero cerrado *') + fotoSlot(eq, 'FOTO_ANTES', 'Abierto, antes de limpiar *') : '') + '</div>' + sigPaso('chk');
+}
+function fotoSlot(eq, tipo, lbl) {
+  const id = eq.fotos[tipo];
+  return '<div class="foto-slot">' + (id ? miniatura(id) : '<div class="vacio">📷</div>') + '<div style="flex:1;font-size:13.5px">' + esc(lbl) + '</div>' +
+    '<button class="btn sec chico" onclick="pedirFoto({tipo:\'' + tipo + '\'})">' + (id ? 'Cambiar' : 'Tomar') + '</button></div>';
+}
+function datoEq(k, v, rerender) { const m = mantActual(), eq = eqActual(); eq.tablero[k] = v; guardar(m); if (rerender) render(); }
+function tomarGps() {
+  if (!navigator.geolocation) { avisar('Este equipo no tiene GPS.'); return; }
+  navigator.geolocation.getCurrentPosition((p) => { const v = p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6); $('inp-gps').value = v; datoEq('gps', v); },
+    (e) => avisar('No se pudo leer el GPS: ' + e.message), { enableHighAccuracy: true, timeout: 15000 });
+}
+function pChecklist(m, eq) {
+  const its = itemsVisibles(m, eq).filter((i) => ['SEGURIDAD', 'CIERRE'].indexOf(i.SECCION) < 0);
+  const secs = secciones(its);
+  const hs = hallazgosDe(m, eq);
+  return '<div class="nota" style="margin-bottom:8px">Responde en positivo: <b>SÍ = bien</b>. Un «NO» o una medición en rojo es hallazgo y pide foto. ' + hs.length + ' hallazgo' + (hs.length === 1 ? '' : 's') + ' hasta ahora.</div>' +
+    secs.map((s) => {
+      const de = its.filter((i) => i.SECCION === s), hechos = de.filter((i) => respondido(eq, i)).length;
+      return '<div class="card"><h3>' + esc(nombreSeccion(s)) + '<span class="der">' + hechos + '/' + de.length + '</span></h3>' + de.map((it) => itemHtml(m, eq, it)).join('') + '</div>';
+    }).join('') + sigPaso('cie');
+}
+function respondido(eq, it) {
+  const r = eq.resp[it.ITEM] || {};
+  if (it.TIPO === 'SNA') return !!r.r;
+  if (it.TIPO === 'DIF') return (eq.dif[it.ITEM] || []).length > 0 || r.r === 'NA';
+  if (it.TIPO === 'TABLA_DISPOSITIVOS') return (eq.disp || []).length > 0;
+  if (it.TIPO === 'TABLA_MUESTRAS') return (eq.muestras || []).length > 0;
+  return r.v !== undefined && r.v !== '';
+}
+function itemHtml(m, eq, it) {
+  const c = String(it.ITEM), r = eq.resp[c] || {}, d = domId(c);
+  const obsOb = String(it.OBS_OBLIGATORIA).toUpperCase() === 'SI';
+  let ctrl = '', extra = '';
+  if (it.TIPO === 'SNA') {
+    ctrl = '<div class="sna">' + ['SI', 'NO', 'NA'].map((v) => '<button class="' + (r.r === v ? 'on-' + v : '') + '" onclick="responder(\'' + esc(c) + '\',\'' + v + '\')">' + (v === 'SI' ? 'SÍ' : v === 'NA' ? 'N/A' : 'NO') + '</button>').join('') + '</div>';
+  } else if (it.TIPO === 'NUM') {
+    const est = it.LIMITE ? evaluar(String(it.LIMITE), r.v) : '';
+    ctrl = '<div class="num"><input inputmode="decimal" value="' + esc(r.v == null ? '' : r.v) + '" oninput="valor(\'' + esc(c) + '\',this.value)" onchange="refrescarItem(\'' + esc(c) + '\')"><span class="nota">' + esc(it.UNIDAD || '') + '</span>' +
+      (est ? '<span class="sem ' + est + '">' + TXT_SEM[est] + '</span>' : '') + '</div>' +
+      (it.LIMITE && CFG._lim[it.LIMITE] ? '<div class="ant">' + esc(textoLimite(String(it.LIMITE))) + '</div>' : '');
+    const ant = eq.tablero.codigoQr && m.historial && m.historial.medicionesAnteriores[eq.tablero.codigoQr] && m.historial.medicionesAnteriores[eq.tablero.codigoQr][c];
+    if (ant) ctrl += '<div class="ant">Vez anterior: <b>' + esc(ant.VALOR) + ' ' + esc(it.UNIDAD || '') + '</b> (' + esc(sinApos(ant.FECHA)) + ')</div>';
+  } else if (String(it.TIPO).indexOf('LISTA:') === 0) {
+    const ops = String(it.TIPO).slice(6).split('|');
+    ctrl = '<select onchange="valor(\'' + esc(c) + '\',this.value,true)"><option value="">Elegir…</option>' + ops.map((o) => '<option' + (o === r.v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+  } else if (it.TIPO === 'TEXTO') {
+    ctrl = '<input value="' + esc(r.v || '') + '" oninput="valor(\'' + esc(c) + '\',this.value)">';
+  } else if (it.TIPO === 'DIF') ctrl = tablaDif(eq, c);
+  else if (it.TIPO === 'TABLA_DISPOSITIVOS') ctrl = tablaDisp(m, eq, c);
+  else if (it.TIPO === 'TABLA_MUESTRAS') ctrl = tablaMuestras(eq, c);
+  // hallazgos de este ítem
+  const hs = hallazgosDe(m, eq).filter((h) => h.clave === c || h.clave.indexOf(c + '-') === 0);
+  hs.forEach((h) => {
+    const foto = eq.fotosHall[h.clave];
+    extra += '<div class="hall"><div class="fila"><span class="chip ' + h.criticidad + '">Criticidad ' + ({ A: 'alta', M: 'media', B: 'baja' })[h.criticidad] + '</span><b>' + esc(h.descripcion) + '</b></div>' +
+      (h.recomendacion ? '<div class="rec">→ ' + esc(h.recomendacion) + '</div>' : '') +
+      (h.referencia ? '<div class="nota">' + esc(h.referencia) + (h.porValidar === 'POR VALIDAR' ? ' · <i>referencia por validar</i>' : '') + '</div>' : '') +
+      '<div class="foto-slot">' + (foto ? miniatura(foto) : '<div class="vacio">📷</div>') + '<div style="flex:1;font-size:12.5px">' + (foto ? 'Foto del hallazgo' : '<b style="color:var(--rojo)">Falta la foto del hallazgo</b>') + '</div>' +
+      '<button class="btn sec chico" onclick="pedirFoto({hall:\'' + esc(h.clave) + '\'})">' + (foto ? 'Cambiar' : 'Tomar foto') + '</button></div></div>';
+  });
+  const verObs = r.r === 'NO' || (obsOb && r.r) || r.o || r.verObs;
+  const obs = ['TABLA_DISPOSITIVOS', 'TABLA_MUESTRAS', 'DIF'].indexOf(it.TIPO) >= 0 ? '' : verObs
+    ? '<div class="obs"><input placeholder="' + (obsOb ? 'Obligatorio: ' : '') + 'observación" value="' + esc(r.o || '') + '" oninput="obsItem(\'' + esc(c) + '\',this.value)"' + (obsOb && r.r && !r.o ? ' style="border-color:var(--rojo)"' : '') + '></div>'
+    : '<button class="lnk" onclick="verObs(\'' + esc(c) + '\')">＋ observación</button>';
+  return '<div class="item" id="it-' + d + '"><div class="q"><span class="cod">' + esc(c) + '</span><span style="flex:1">' + esc(it.TEXTO) + (it.FRECUENCIA ? ' <span class="chip">' + esc(String(it.FRECUENCIA).toLowerCase()) + '</span>' : '') + '</span></div>' +
+    '<div class="ctrl">' + ctrl + obs + extra + '</div></div>';
+}
+function itemDe(c) { const m = mantActual(); return itemsDe(plantillaDe(m.plantilla)).find((i) => String(i.ITEM) === c); }
+function refrescarItem(c) {
+  const el = $('it-' + domId(c)); if (!el) return;
+  const m = mantActual(), eq = eqActual(), it = itemDe(c);
+  el.outerHTML = itemHtml(m, eq, it);
+  if (act.paso === 'seg') render();
+}
+function respEq(c) { const eq = eqActual(); return (eq.resp[c] = eq.resp[c] || {}); }
+function responder(c, v) { const r = respEq(c); r.r = r.r === v ? '' : v; guardar(mantActual()); refrescarItem(c); }
+function valor(c, v, refrescar) { respEq(c).v = v; guardar(mantActual()); if (refrescar) refrescarItem(c); }
+function obsItem(c, v) { respEq(c).o = v; guardar(mantActual()); }
+function verObs(c) { respEq(c).verObs = true; refrescarItem(c); }
+
+// diferenciales
+function tablaDif(eq, c) {
+  const filas = eq.dif[c] || [];
+  return '<div class="tabla-scroll"><table><tr><th>Circuito</th><th>IΔn (mA)</th><th>t a IΔn (ms)</th><th>½ IΔn</th><th>Botón de prueba</th><th></th><th></th></tr>' +
+    filas.map((d, i) => { const e = estadoDif(d); return '<tr><td><input value="' + esc(d.circuito || '') + '" oninput="dif(\'' + esc(c) + '\',' + i + ',\'circuito\',this.value)"></td>' +
+      '<td><input inputmode="numeric" value="' + esc(d.idn || '') + '" style="width:70px" oninput="dif(\'' + esc(c) + '\',' + i + ',\'idn\',this.value)"></td>' +
+      '<td><input inputmode="numeric" value="' + esc(d.t == null ? '' : d.t) + '" style="width:80px" oninput="dif(\'' + esc(c) + '\',' + i + ',\'t\',this.value)" onchange="refrescarItem(\'' + esc(c) + '\')"></td>' +
+      '<td><select onchange="dif(\'' + esc(c) + '\',' + i + ',\'mitad\',this.value,true)"><option value="">—</option><option' + (d.mitad === 'NO DISPARA' ? ' selected' : '') + '>NO DISPARA</option><option' + (d.mitad === 'DISPARA' ? ' selected' : '') + '>DISPARA</option></select></td>' +
+      '<td><select onchange="dif(\'' + esc(c) + '\',' + i + ',\'dispara\',this.value,true)"><option value="">—</option><option' + (d.dispara === 'SI' ? ' selected' : '') + ' value="SI">Dispara</option><option' + (d.dispara === 'NO' ? ' selected' : '') + ' value="NO">No dispara</option></select></td>' +
+      '<td>' + (e ? '<span class="sem ' + e + '">' + TXT_SEM[e] + '</span>' : '') + '</td><td><button class="lnk" onclick="quitarFila(\'dif\',\'' + esc(c) + '\',' + i + ')">✕</button></td></tr>'; }).join('') +
+    '</table></div><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="agregarFila(\'dif\',\'' + esc(c) + '\')">＋ Diferencial</button>' +
+    (filas.length ? '' : '<button class="lnk" onclick="responder(\'' + esc(c) + '\',\'NA\')">' + ((eq.resp[c] || {}).r === 'NA' ? '✔ No hay diferenciales (N/A)' : 'No hay diferenciales') + '</button>') + '</div>' +
+    '<div class="ant">' + esc(textoLimite('L17')) + '</div>';
+}
+function dif(c, i, k, v, refrescar) { const eq = eqActual(); eq.dif[c][i][k] = v; guardar(mantActual()); if (refrescar) refrescarItem(c); }
+// dispositivos (incendio y CCTV)
+function tablaDisp(m, eq, c) {
+  const pl = plantillaDe(m.plantilla), tipos = TIPOS_DISP[pl.unidad] || TIPOS_DISP.CENTRAL, col = COLS_DISP[pl.unidad] || COLS_DISP.CENTRAL;
+  const bm = (i, k, v) => '<select style="width:78px" onchange="disp(' + i + ',\'' + k + '\',this.value,true)"><option value="">—</option>' + ['BIEN', 'MAL', 'NA'].map((o) => '<option' + (v === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+  const filas = eq.disp || [];
+  const mal = filas.filter((d) => d.actuacion === 'MAL' || d.senalizacion === 'MAL').length;
+  return '<div class="tabla-scroll"><table><tr><th>#</th><th>Dispositivo</th><th>Tipo</th><th>' + col.lazo + '</th><th>Ubicación</th><th>' + col.prueba + '</th><th>' + col.act + '</th><th>' + col.sen + '</th><th>' + col.lim + '</th><th>Obs.</th><th></th></tr>' +
+    filas.map((d, i) => '<tr><td class="mono">' + (i + 1) + '</td>' +
+      '<td><input value="' + esc(d.dispositivo || '') + '" style="width:90px" oninput="disp(' + i + ',\'dispositivo\',this.value)"></td>' +
+      '<td><select style="width:80px" onchange="disp(' + i + ',\'tipo\',this.value)">' + tipos.map((t) => '<option value="' + t[0] + '"' + (d.tipo === t[0] ? ' selected' : '') + ' title="' + esc(t[1]) + '">' + t[0] + '</option>').join('') + '</select></td>' +
+      '<td><input value="' + esc(d.lazoZona || '') + '" style="width:70px" oninput="disp(' + i + ',\'lazoZona\',this.value)"></td>' +
+      '<td><input value="' + esc(d.ubicacion || '') + '" style="width:120px" oninput="disp(' + i + ',\'ubicacion\',this.value)"></td>' +
+      '<td><input value="' + esc(d.prueba || '') + '" style="width:80px" oninput="disp(' + i + ',\'prueba\',this.value)"></td>' +
+      '<td>' + bm(i, 'actuacion', d.actuacion) + '</td><td>' + bm(i, 'senalizacion', d.senalizacion) + '</td>' +
+      '<td><input type="checkbox" ' + (d.limpieza ? 'checked' : '') + ' onchange="disp(' + i + ',\'limpieza\',this.checked)"></td>' +
+      '<td><input value="' + esc(d.obs || '') + '" style="width:110px" oninput="disp(' + i + ',\'obs\',this.value)"></td>' +
+      '<td><button class="lnk" onclick="quitarFila(\'disp\',\'' + esc(c) + '\',' + i + ')">✕</button></td></tr>').join('') +
+    '</table></div><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="agregarFila(\'disp\',\'' + esc(c) + '\')">＋ Dispositivo</button>' +
+    '<span class="nota">' + filas.length + ' probados' + (mal ? ' · <b style="color:var(--rojo)">' + mal + ' con falla</b>' : '') + ' · Tipos: ' + tipos.map((t) => t[0] + ' ' + t[1].toLowerCase()).join(', ') + '</span></div>';
+}
+function disp(i, k, v, refrescar) { const eq = eqActual(); eq.disp[i][k] = v; guardar(mantActual()); if (refrescar) { const it = itemsDe(plantillaDe(mantActual().plantilla)).find((x) => x.TIPO === 'TABLA_DISPOSITIVOS'); refrescarItem(String(it.ITEM)); } }
+// muestras de malla de tierra
+function tablaMuestras(eq, c) {
+  const filas = eq.muestras || [];
+  return '<div class="tabla-scroll"><table><tr><th>N°</th><th>Dist. a electrodo de tensión (m)</th><th>Dist. a electrodo de corriente (m)</th><th>Resistencia (Ω)</th><th>Obs.</th><th></th></tr>' +
+    filas.map((d, i) => '<tr><td class="mono">' + (i + 1) + '</td>' +
+      ['distTension', 'distCorriente', 'r'].map((k) => '<td><input inputmode="decimal" style="width:90px" value="' + esc(d[k] == null ? '' : d[k]) + '" oninput="muestra(' + i + ',\'' + k + '\',this.value)" onchange="refrescarItem(\'' + esc(c) + '\')"></td>').join('') +
+      '<td><input value="' + esc(d.obs || '') + '" oninput="muestra(' + i + ',\'obs\',this.value)"></td><td><button class="lnk" onclick="quitarFila(\'muestras\',\'' + esc(c) + '\',' + i + ')">✕</button></td></tr>').join('') +
+    '</table></div><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="agregarFila(\'muestras\',\'' + esc(c) + '\')">＋ Muestra</button><span class="nota">Método de caída de potencial: mueve el electrodo de tensión y busca la zona plana (cerca del 62 % de la distancia al de corriente).</span></div>' +
+    curvaMuestras(filas);
+}
+function curvaMuestras(filas) {
+  const p = filas.map((d) => ({ x: numero(d.distCorriente) ? numero(d.distTension) / numero(d.distCorriente) * 100 : numero(d.distTension), r: numero(d.r) })).filter((q) => isFinite(q.x) && isFinite(q.r) && d0(q));
+  function d0(q) { return q.r >= 0; }
+  if (p.length < 2) return '';
+  p.sort((a, b) => a.x - b.x);
+  const usaPct = filas.every((d) => numero(d.distCorriente) > 0);
+  const maxX = usaPct ? 100 : Math.max.apply(null, p.map((q) => q.x)) * 1.05, maxR = Math.max.apply(null, p.map((q) => q.r)) * 1.15 || 1;
+  const W = 600, H = 220, L = 44, B = 26, X = (x) => L + x / maxX * (W - L - 10), Y = (r) => H - B - r / maxR * (H - B - 10);
+  let s = '<svg class="curva" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+  for (let i = 0; i <= 4; i++) { const r = maxR * i / 4; s += '<line x1="' + L + '" x2="' + (W - 10) + '" y1="' + Y(r) + '" y2="' + Y(r) + '" stroke="#E5E7EB"/><text x="' + (L - 4) + '" y="' + (Y(r) + 4) + '" font-size="10" text-anchor="end" fill="#6B7280">' + r.toFixed(1) + '</text>'; }
+  if (usaPct) s += '<line x1="' + X(62) + '" x2="' + X(62) + '" y1="10" y2="' + (H - B) + '" stroke="#CF4520" stroke-dasharray="4 3"/><text x="' + (X(62) + 4) + '" y="20" font-size="10" fill="#CF4520">62 %</text>';
+  s += '<polyline fill="none" stroke="#003B49" stroke-width="2" points="' + p.map((q) => X(q.x) + ',' + Y(q.r)).join(' ') + '"/>' + p.map((q) => '<circle cx="' + X(q.x) + '" cy="' + Y(q.r) + '" r="3.5" fill="#003B49"/>').join('');
+  s += '<text x="' + (W / 2) + '" y="' + (H - 6) + '" font-size="10" text-anchor="middle" fill="#6B7280">' + (usaPct ? '% de la distancia al electrodo de corriente' : 'distancia al electrodo de tensión (m)') + '</text><text x="12" y="14" font-size="10" fill="#6B7280">Ω</text></svg>';
+  return s;
+}
+function muestra(i, k, v) { const eq = eqActual(); eq.muestras[i][k] = v; guardar(mantActual()); }
+function agregarFila(tipo, c) {
+  const eq = eqActual();
+  if (tipo === 'dif') { (eq.dif[c] = eq.dif[c] || []).push({ circuito: '', idn: '30', t: '', mitad: '', dispara: '' }); if ((eq.resp[c] || {}).r === 'NA') eq.resp[c].r = ''; }
+  else if (tipo === 'disp') { const m = mantActual(), pl = plantillaDe(m.plantilla); const ult = eq.disp[eq.disp.length - 1]; eq.disp.push({ dispositivo: '', tipo: ult ? ult.tipo : (TIPOS_DISP[pl.unidad] || TIPOS_DISP.CENTRAL)[0][0], lazoZona: ult ? ult.lazoZona : '', ubicacion: '', prueba: '', actuacion: '', senalizacion: '', limpieza: false, obs: '' }); }
+  else if (tipo === 'muestras') { const ult = eq.muestras[eq.muestras.length - 1]; eq.muestras.push({ n: eq.muestras.length + 1, distTension: '', distCorriente: ult ? ult.distCorriente : '', r: '', obs: '' }); }
+  guardar(mantActual()); refrescarItem(c);
+}
+function quitarFila(tipo, c, i) {
+  const eq = eqActual();
+  if (!confirm('¿Quitar la fila ' + (i + 1) + '?')) return;
+  if (tipo === 'dif') eq.dif[c].splice(i, 1); else if (tipo === 'disp') eq.disp.splice(i, 1); else { eq.muestras.splice(i, 1); eq.muestras.forEach((x, j) => { x.n = j + 1; }); }
+  guardar(mantActual()); refrescarItem(c);
+}
+
+// ─── cierre del equipo ────────────────────────────────────────
+function pCierre(m, eq, pl) {
+  const its = itemsVisibles(m, eq).filter((i) => i.SECCION === 'CIERRE'), esTab = pl.unidad === 'TABLERO';
+  const hs = hallazgosDe(m, eq);
+  const horas = eq.horas.map((h, i) => '<tr><td><select onchange="hora(' + i + ',\'tipo\',this.value)"><option' + (h.tipo === 'HORAS' ? ' selected' : '') + '>HORAS</option><option' + (h.tipo === 'MATERIAL' ? ' selected' : '') + '>MATERIAL</option></select></td>' +
+    '<td><input value="' + esc(h.descripcion) + '" oninput="hora(' + i + ',\'descripcion\',this.value)"></td><td><input inputmode="decimal" style="width:70px" value="' + esc(h.cantidad) + '" oninput="hora(' + i + ',\'cantidad\',this.value)"></td>' +
+    '<td><input style="width:70px" value="' + esc(h.unidad) + '" oninput="hora(' + i + ',\'unidad\',this.value)"></td><td><input value="' + esc(h.persona) + '" oninput="hora(' + i + ',\'persona\',this.value)"></td>' +
+    '<td><button class="lnk" onclick="eqActual().horas.splice(' + i + ',1);guardar(mantActual());render()">✕</button></td></tr>').join('');
+  const firma = (tipo, lbl, k) => {
+    const id = eq.firmas[tipo];
+    return '<div class="firma" style="margin-bottom:12px"><label class="f">' + lbl + '</label><input placeholder="Nombre" value="' + esc(eq.firmantes[k] || '') + '" oninput="eqActual().firmantes.' + k + '=this.value;guardar(mantActual())" style="margin-bottom:6px">' +
+      (id ? miniatura(id) + '<div><button class="lnk" onclick="borrarFirma(\'' + tipo + '\')">Volver a firmar</button></div>'
+        : '<canvas data-firma="' + tipo + '"></canvas><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="limpiarFirma(\'' + tipo + '\')">Limpiar</button><button class="btn chico" onclick="guardarFirma(\'' + tipo + '\')">Guardar firma</button></div>') + '</div>';
+  };
+  return (its.length ? '<div class="card"><h3>Cierre del trabajo</h3>' + its.map((it) => itemHtml(m, eq, it)).join('') + '</div>' : '') +
+    (esTab ? '<div class="card"><h3>Foto final</h3>' + fotoSlot(eq, 'FOTO_DESPUES', 'Abierto, después de limpiar *') + '</div>' : '') +
+    '<div class="card"><h3>Hallazgos<span class="der">' + hs.length + '</span></h3>' + (hs.length ? hs.map((h) => '<div class="lista-item" style="cursor:default"><span class="chip ' + h.criticidad + '">' + h.criticidad + '</span><div style="flex:1;font-size:13px">' + esc(h.descripcion) +
+      (h.recomendacion ? '<div class="s">→ ' + esc(h.recomendacion) + '</div>' : '') + '</div>' + (eq.fotosHall[h.clave] ? miniatura(eq.fotosHall[h.clave], 44) : '<span class="chip R">sin foto</span>') + '</div>').join('') : '<div class="nota">Sin observaciones.</div>') + '</div>' +
+    '<div class="card"><h3>Horas y materiales</h3><div class="tabla-scroll"><table><tr><th>Tipo</th><th>Descripción</th><th>Cant.</th><th>Unidad</th><th>Persona</th><th></th></tr>' + horas + '</table></div>' +
+    '<div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="eqActual().horas.push({tipo:\'HORAS\',descripcion:\'Mano de obra\',cantidad:\'\',unidad:\'h\',persona:\'\'});guardar(mantActual());render()">＋ Horas</button>' +
+    '<button class="btn sec chico" onclick="eqActual().horas.push({tipo:\'MATERIAL\',descripcion:\'\',cantidad:\'\',unidad:\'u\',persona:\'\'});guardar(mantActual());render()">＋ Material</button></div></div>' +
+    '<div class="card"><h3>Firmas</h3>' + firma('FIRMA_TECNICO', 'Técnico que ejecuta *', 'tecnico') + firma('FIRMA_CLIENTE', 'Contacto del cliente que recibe *', 'cliente') + '</div>' +
+    '<div id="cierre-err"></div><div class="fila"><button class="btn" onclick="cerrarEq(this)">✔ Cerrar ' + esc(nombreUnidad(pl)) + ' y generar PDF</button>' +
+    '<button class="btn sec" onclick="subirAvance(this)">Guardar avance y subir</button></div>';
+}
+function hora(i, k, v) { eqActual().horas[i][k] = v; guardar(mantActual()); }
+const FIRMAS = {};
+function prepararFirmas() {
+  document.querySelectorAll('canvas[data-firma]').forEach((cv) => {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineWidth = 2.2; g.lineCap = 'round'; g.strokeStyle = '#111';
+    let dib = false; FIRMAS[cv.dataset.firma] = { cv: cv, trazos: 0 };
+    const pos = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.onpointerdown = (e) => { dib = true; cv.setPointerCapture(e.pointerId); const p = pos(e); g.beginPath(); g.moveTo(p[0], p[1]); };
+    cv.onpointermove = (e) => { if (!dib) return; const p = pos(e); g.lineTo(p[0], p[1]); g.stroke(); FIRMAS[cv.dataset.firma].trazos++; };
+    cv.onpointerup = cv.onpointercancel = () => { dib = false; };
+  });
+}
+function limpiarFirma(t) { const f = FIRMAS[t]; if (!f) return; f.cv.getContext('2d').clearRect(0, 0, f.cv.width, f.cv.height); f.trazos = 0; }
+async function guardarFirma(t) {
+  const f = FIRMAS[t], m = mantActual(), eq = eqActual();
+  if (!f || f.trazos < 5) { avisar('Firma en el recuadro primero.'); return; }
+  const r = f.cv.getBoundingClientRect(), c = document.createElement('canvas'); c.width = Math.round(r.width); c.height = Math.round(r.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(f.cv, 0, 0, c.width, c.height);
+  const a = { id: idNuevo('F'), mantId: m.id, eqId: eq.id, tipo: t, nombre: (t === 'FIRMA_TECNICO' ? 'Firma técnico' : 'Firma cliente') + ' - ' + (eq.tablero.tag || 'equipo ' + eq.n), mime: 'image/png', data: c.toDataURL('image/png'), w: c.width, h: c.height, url: '' };
+  await guardarArchivo(a); eq.firmas[t] = a.id; await guardar(m, true); render();
+}
+async function borrarFirma(t) { const eq = eqActual(); delete eq.firmas[t]; await guardar(mantActual(), true); render(); }
+
+function faltantes(m, eq) {
+  const pl = plantillaDe(m.plantilla), f = [];
+  if (!seguridadOk(m, eq)) f.push('Paso de seguridad incompleto.');
+  if (!eq.tablero.tag) f.push('Falta el TAG.');
+  if (!eq.tablero.tipo) f.push('Falta el tipo.');
+  const its = itemsVisibles(m, eq);
+  its.forEach((it) => {
+    const r = eq.resp[it.ITEM] || {};
+    if ((it.TIPO === 'SNA' || String(it.TIPO).indexOf('LISTA:') === 0 || ['TABLA_DISPOSITIVOS', 'TABLA_MUESTRAS'].indexOf(it.TIPO) >= 0) && !respondido(eq, it)) f.push('Sin responder: ' + it.ITEM + ' ' + it.TEXTO);
+    if (it.TIPO === 'DIF' && !respondido(eq, it)) f.push('Diferenciales: agrega las pruebas o marca «No hay diferenciales» (' + it.ITEM + ').');
+    if (String(it.OBS_OBLIGATORIA).toUpperCase() === 'SI' && r.r && r.r !== 'NA' && !r.o) f.push('Falta la observación obligatoria de ' + it.ITEM + '.');
+  });
+  hallazgosDe(m, eq).forEach((h) => { if (!eq.fotosHall[h.clave]) f.push('Falta la foto del hallazgo ' + h.clave + '.'); });
+  const fotos = pl.unidad === 'TABLERO' ? [['FOTO_GENERAL', 'general'], ['FOTO_CERRADO', 'del tablero cerrado'], ['FOTO_ANTES', 'antes de limpiar'], ['FOTO_DESPUES', 'después de limpiar']] : [['FOTO_GENERAL', 'general']];
+  fotos.forEach((x) => { if (!eq.fotos[x[0]]) f.push('Falta la foto ' + x[1] + '.'); });
+  if (!eq.firmas.FIRMA_TECNICO || !eq.firmantes.tecnico) f.push('Falta la firma y el nombre del técnico.');
+  if (!eq.firmas.FIRMA_CLIENTE || !eq.firmantes.cliente) f.push('Falta la firma y el nombre del contacto del cliente.');
+  return f;
+}
+async function subirAvance(btn) {
+  const m = mantActual(), eq = eqActual();
+  if (!eq.tablero.tag || !eq.tablero.tipo) { avisar('Para subir el avance, primero completa el TAG y el tipo.'); return; }
+  btn.disabled = true;
+  try {
+    await encolar({ tipo: 'mant', id: m.id, mantId: m.id }).catch(() => {});
+    await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: false });
+    await encolarArchivosDe(m, eq, false);
+    sincronizar(); avisar('Avance guardado. Se sube ' + (navigator.onLine ? 'ahora' : 'cuando vuelva la señal') + '.');
+  } finally { btn.disabled = false; }
+}
+async function cerrarEq(btn) {
+  const m = mantActual(), eq = eqActual();
+  const f = faltantes(m, eq);
+  if (f.length) { $('cierre-err').innerHTML = '<div class="aviso err"><b>No se puede cerrar todavía:</b><br>' + f.slice(0, 15).map(esc).join('<br>') + (f.length > 15 ? '<br>… y ' + (f.length - 15) + ' más' : '') + '</div>'; return; }
+  if (!confirm('¿Cerrar ' + esteU(plantillaDe(m.plantilla)) + '? Después no se puede editar en la app.')) return;
+  btn.disabled = true; cargando(true, 'Generando PDF…');
+  try {
+    eq.estado = 'CERRADO'; eq.cerradoEn = new Date().toLocaleString('es-CL');
+    const pdf = await pdfEquipo(m, eq);
+    const a = { id: idNuevo('P'), mantId: m.id, eqId: eq.id, tipo: 'PDF_TABLERO', nombre: m.plantilla + ' ' + eq.n + ' - ' + eq.tablero.tag + ' - ' + dma(m.fecha), mime: 'application/pdf', data: pdf, url: '' };
+    await guardarArchivo(a); eq.pdfArch = a.id;
+    await guardar(m, true);
+    await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: false });
+    await encolarArchivosDe(m, eq, false);
+    await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: true });
+    await encolar({ tipo: 'arch', id: a.id, mantId: m.id, eqId: eq.id });
+    render(); sincronizar();
+  } catch (e) { eq.estado = 'EN_CURSO'; $('cierre-err').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; btn.disabled = false; }
+  finally { cargando(false); }
+}
+function accionesCerrado(m, eq) {
+  const pend = COLA.filter((q) => q.eqId === eq.id || q.id === eq.id).length;
+  return '<div class="card"><h3>Equipo cerrado</h3><div class="nota">Cerrado el ' + esc(eq.cerradoEn || '') + '. ' + (pend ? '<b style="color:var(--amb)">' + pend + ' envíos por subir.</b>' : eq.subido === 'CERRADO' ? '<b style="color:var(--verde)">Subido.</b> ' + esc(eq.resultado || '') : '') +
+    (eq.aviso ? '<br>Aviso de hallazgo crítico enviado a ' + esc(eq.aviso) + '.' : '') + (eq.carpetaUrl ? ' <a href="' + esc(eq.carpetaUrl) + '" target="_blank" rel="noopener">Carpeta ↗</a>' : '') + '</div>' +
+    '<div class="fila" style="margin-top:10px"><button class="btn sec chico" onclick="descargarPdf()">⬇ PDF del checklist</button>' +
+    (eq.tablero.codigoQr ? '<button class="btn sec chico" onclick="ir(\'etiqueta\')">🏷 Etiqueta QR</button>' : '<span class="nota">La etiqueta QR se puede imprimir cuando se suba (el código lo asigna la planilla).</span>') + '</div></div>';
+}
+async function descargarPdf() {
+  const eq = eqActual(), a = await archivo(eq.pdfArch); if (!a) { avisar('No está el PDF en este teléfono.'); return; }
+  const l = document.createElement('a'); l.href = a.data; l.download = a.nombre + '.pdf'; l.click();
+}
+
+// ─── PDF del checklist (jsPDF, en el teléfono) ────────────────
+let LOGO = null;
+async function cargarLogo() {
+  // El logo oficial pesa 1920 px: se reduce a 240 px una vez, para que el PDF no crezca.
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = 'logo-senercom.png'; setTimeout(() => mal(new Error('logo')), 8000); });
+    const c = document.createElement('canvas'); c.width = 240; c.height = Math.round(240 * img.height / img.width);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); LOGO = c.toDataURL('image/png');
+  } catch (e) { LOGO = null; }
+}
+async function pdfEquipo(m, eq) {
+  if (!window.jspdf) throw new Error('No se cargó el generador de PDF (jsPDF). Abre la app una vez con conexión.');
+  if (!LOGO) await cargarLogo();
+  const pl = plantillaDe(m.plantilla), doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 14, AN = W - 2 * M; let y = 0;
+  const teal = [0, 59, 73], nar = [207, 69, 32], gris = [107, 114, 128];
+  const encabezado = () => {
+    if (LOGO) doc.addImage(LOGO, 'PNG', M, 8, 16, 16, 'logo', 'FAST');
+    doc.setTextColor(...teal); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text(doc.splitTextToSize(pl.nombre, 120), M + 20, 14);
+    doc.setFontSize(8.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...gris);
+    doc.text('SENERCOM Ltda. · Sistema de Gestión de la Calidad', M + 20, 22);
+    doc.setDrawColor(...nar); doc.setLineWidth(0.4); doc.rect(W - M - 46, 8, 46, 16);
+    doc.setTextColor(...teal); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+    doc.text(pl.codigo + ' REV ' + pl.rev, W - M - 23, 14, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text('Fecha ' + dma(m.fecha), W - M - 23, 20, { align: 'center' });
+    doc.setDrawColor(...nar); doc.line(M, 27, W - M, 27); y = 32;
+  };
+  const salto = (h) => { if (y + h > 282) { doc.addPage(); encabezado(); } };
+  const titulo = (t) => { salto(12); doc.setFillColor(251, 195, 174); doc.rect(M, y, AN, 6.5, 'F'); doc.setTextColor(...teal); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(t, M + 2, y + 4.6); y += 9; doc.setFont('helvetica', 'normal'); };
+  const par = (pares) => {
+    doc.setFontSize(8.5);
+    for (let i = 0; i < pares.length; i += 2) {
+      salto(6);
+      [pares[i], pares[i + 1]].forEach((p, j) => { if (!p) return; const x = M + j * AN / 2; doc.setTextColor(...gris); doc.text(p[0], x, y); doc.setTextColor(30, 30, 30); doc.text(doc.splitTextToSize(String(p[1] || '—'), AN / 2 - 32)[0], x + 30, y); });
+      y += 5;
+    }
+    y += 1;
+  };
+  const fila = (cod, texto, resp, color, obs) => {
+    doc.setFontSize(8);
+    const lt = doc.splitTextToSize(texto, 108), lo = obs ? doc.splitTextToSize('Obs.: ' + obs, 108) : [];
+    const h = Math.max(lt.length + lo.length, 1) * 3.6 + 1.6;
+    salto(h);
+    doc.setTextColor(...gris); doc.text(cod, M, y + 3);
+    doc.setTextColor(30, 30, 30); doc.text(lt, M + 16, y + 3);
+    if (lo.length) { doc.setTextColor(...gris); doc.text(lo, M + 16, y + 3 + lt.length * 3.6); }
+    doc.setTextColor(...(color || [30, 30, 30])); doc.setFont('helvetica', 'bold'); doc.text(doc.splitTextToSize(String(resp || '—'), 52), M + 128, y + 3); doc.setFont('helvetica', 'normal');
+    y += h; doc.setDrawColor(229, 231, 235); doc.line(M, y - 0.6, W - M, y - 0.6);
+  };
+  const imagen = async (id, x, ancho, alto) => {
+    const a = await archivo(id); if (!a) return 0;
+    const k = Math.min(ancho / (a.w || 1), alto / (a.h || 1)), w = (a.w || 1) * k, h = (a.h || 1) * k;
+    doc.addImage(a.data, a.mime === 'image/png' ? 'PNG' : 'JPEG', x, y, w, h, a.id, 'FAST'); return h;
+  };
+  encabezado();
+  titulo('Datos del mantenimiento');
+  const eqs = (CFG.equipos || []).filter((q) => (m.equipos || []).indexOf(String(q.EQUIPO_ID)) >= 0);
+  par([['Obra', m.obra], ['Fecha', dma(m.fecha)], ['Cliente', m.cliente], ['RUT', m.rutCliente], ['Contacto', m.contactoCliente], ['Técnicos', m.tecnicos.join(', ')],
+    ['Ingeniero', m.ingeniero], ['Procedimiento', pl.procedimiento ? pl.procedimiento.codigo + ' REV ' + pl.procedimiento.rev : '']]);
+  if (eqs.length) {
+    doc.setFontSize(8); doc.setTextColor(...gris); salto(5); doc.text('Equipos de medición:', M, y); y += 4;
+    eqs.forEach((q) => { salto(4); const v = String(q.CALIBRACION_HASTA || '').slice(0, 10); doc.setTextColor(30, 30, 30); doc.text('· ' + q.EQUIPO + ' ' + (q.MARCA_MODELO || '') + ' · serie ' + (q.SERIE || '—') + ' · calibración ' + (v ? (v < m.fecha ? 'VENCIDA ' : 'hasta ') + dma(v) : 'sin dato'), M + 2, y); y += 4; });
+    y += 1;
+  }
+  titulo('Identificación · ' + nombreUnidad(pl) + ' ' + eq.n);
+  const t = eq.tablero;
+  const idp = [['TAG', t.tag], ['Tipo', t.tipo], ['Nombre', t.nombre], ['Ubicación', t.ubicacion], ['GPS', t.gps], ['Código QR', t.codigoQr || 'se asigna al subir']];
+  if (pl.unidad === 'TABLERO') idp.push(['Tensión / fases', (t.tension || '—') + ' V / ' + (t.fases || '—')], ['Protección general', [t.protA && t.protA + ' A', t.protPolos && t.protPolos + ' polos', t.protCurva, t.protKa && t.protKa + ' kA'].filter(Boolean).join(' · ')], ['Marca y modelo', t.protMarcaModelo], ['N° de circuitos', t.nCircuitos]);
+  else idp.push(['Marca y modelo', t.protMarcaModelo]);
+  par(idp);
+  const its = itemsVisibles(m, eq);
+  for (const s of secciones(its)) {
+    titulo(nombreSeccion(s));
+    for (const it of its.filter((i) => i.SECCION === s)) {
+      const c = String(it.ITEM), r = eq.resp[c] || {};
+      if (it.TIPO === 'SNA') fila(c, it.TEXTO, r.r === 'SI' ? 'SÍ' : r.r === 'NA' ? 'N/A' : r.r, r.r === 'NO' ? [198, 40, 40] : r.r === 'SI' ? [46, 125, 50] : null, r.o);
+      else if (it.TIPO === 'NUM') { const e = it.LIMITE ? evaluar(String(it.LIMITE), r.v) : ''; fila(c, it.TEXTO, r.v !== '' && r.v != null ? r.v + ' ' + (it.UNIDAD || '') + (e ? ' · ' + TXT_SEM[e] : '') : 'sin medir', e === 'R' ? [198, 40, 40] : e === 'A' ? [168, 107, 0] : e === 'V' ? [46, 125, 50] : null, r.o); }
+      else if (it.TIPO === 'DIF') { const fs = eq.dif[c] || []; fila(c, it.TEXTO, fs.length ? fs.length + ' probados' : 'N/A', null, r.o); fs.forEach((d, i) => { const e = estadoDif(d); fila('', 'Circuito ' + (d.circuito || i + 1) + ' · IΔn ' + (d.idn || '—') + ' mA · ½IΔn: ' + (d.mitad || '—') + ' · botón: ' + (d.dispara === 'SI' ? 'dispara' : d.dispara === 'NO' ? 'no dispara' : '—'), (d.t || '—') + ' ms' + (e ? ' · ' + TXT_SEM[e] : ''), e === 'R' ? [198, 40, 40] : null); }); }
+      else if (it.TIPO === 'TABLA_DISPOSITIVOS') { fila(c, it.TEXTO, (eq.disp || []).length + ' dispositivos'); (eq.disp || []).forEach((d, i) => fila(String(i + 1), [d.dispositivo, d.tipo, d.lazoZona, d.ubicacion, d.prueba].filter(Boolean).join(' · '), (d.actuacion || '—') + ' / ' + (d.senalizacion || '—') + (d.limpieza ? ' / limpio' : ''), d.actuacion === 'MAL' || d.senalizacion === 'MAL' ? [198, 40, 40] : null, d.obs)); }
+      else if (it.TIPO === 'TABLA_MUESTRAS') { fila(c, it.TEXTO, (eq.muestras || []).length + ' muestras'); (eq.muestras || []).forEach((d, i) => fila(String(i + 1), 'Electrodo de tensión a ' + (d.distTension || '—') + ' m · de corriente a ' + (d.distCorriente || '—') + ' m', (d.r || '—') + ' Ω', null, d.obs)); }
+      else fila(c, it.TEXTO, r.v, null, r.o);
+    }
+  }
+  const hs = hallazgosDe(m, eq);
+  titulo('Hallazgos (' + hs.length + ')');
+  if (!hs.length) { doc.setFontSize(8.5); doc.setTextColor(30, 30, 30); doc.text('Sin observaciones.', M, y + 3); y += 7; }
+  for (const h of hs) {
+    doc.setFontSize(8.5);
+    const lt = doc.splitTextToSize('[' + h.criticidad + '] ' + h.item + ' · ' + h.descripcion, AN - 60), lr = h.recomendacion ? doc.splitTextToSize('Recomendación: ' + h.recomendacion, AN - 60) : [];
+    salto(Math.max(42, (lt.length + lr.length) * 4 + 6));
+    const y0 = y;
+    doc.setTextColor(...(h.criticidad === 'A' ? [198, 40, 40] : h.criticidad === 'M' ? [168, 107, 0] : [46, 125, 50])); doc.setFont('helvetica', 'bold'); doc.text(lt, M, y + 3);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(30, 30, 30); doc.text(lr, M, y + 3 + lt.length * 4);
+    const hi = eq.fotosHall[h.clave] ? await imagen(eq.fotosHall[h.clave], W - M - 55, 55, 40) : 0;
+    y = y0 + Math.max(hi, (lt.length + lr.length) * 4) + 4;
+  }
+  const fotos = [['FOTO_GENERAL', 'Foto general'], ['FOTO_CERRADO', 'Cerrado'], ['FOTO_ANTES', 'Antes de limpiar'], ['FOTO_DESPUES', 'Después de limpiar']].filter((f) => eq.fotos[f[0]]);
+  if (fotos.length) {
+    titulo('Fotos');
+    for (let i = 0; i < fotos.length; i += 2) {
+      salto(70); const y0 = y; let hmax = 0;
+      for (let j = 0; j < 2 && fotos[i + j]; j++) {
+        y = y0; doc.setFontSize(8); doc.setTextColor(...gris); doc.text(fotos[i + j][1], M + j * (AN / 2 + 2), y + 3); y += 5;
+        const h = await imagen(eq.fotos[fotos[i + j][0]], M + j * (AN / 2 + 2), AN / 2 - 2, 60); hmax = Math.max(hmax, h + 5);
+      }
+      y = y0 + hmax + 4;
+    }
+  }
+  if (eq.horas.length) { titulo('Horas y materiales'); eq.horas.forEach((h) => fila(h.tipo === 'HORAS' ? 'H' : 'M', h.descripcion + (h.persona ? ' · ' + h.persona : ''), h.cantidad + ' ' + h.unidad)); }
+  titulo('Firmas'); salto(40);
+  const y0 = y;
+  for (const [k, lbl, n] of [['FIRMA_TECNICO', 'Técnico que ejecuta', eq.firmantes.tecnico], ['FIRMA_CLIENTE', 'Contacto del cliente', eq.firmantes.cliente]]) {
+    const x = k === 'FIRMA_TECNICO' ? M : M + AN / 2 + 2; y = y0;
+    const h = await imagen(eq.firmas[k], x, AN / 2 - 4, 24);
+    doc.setDrawColor(150, 150, 150); doc.line(x, y0 + Math.max(h, 24) + 1, x + AN / 2 - 6, y0 + Math.max(h, 24) + 1);
+    doc.setFontSize(8); doc.setTextColor(30, 30, 30); doc.text(String(n || ''), x, y0 + Math.max(h, 24) + 5); doc.setTextColor(...gris); doc.text(lbl, x, y0 + Math.max(h, 24) + 9);
+  }
+  y = y0 + 36;
+  const total = doc.getNumberOfPages();
+  for (let i = 1; i <= total; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(...gris); doc.text(CODIGO_APP + ' REV ' + REV_APP + ' · ' + pl.codigo + ' REV ' + pl.rev + ' · ' + m.obra + ' · cerrado ' + (eq.cerradoEn || ''), M, 291); doc.text('Página ' + i + ' de ' + total, W - M, 291, { align: 'right' }); }
+  return doc.output('datauristring');
+}
+
+// ─── termografía (TABLERO; normalmente desde el PC, con conexión) ─
+function sevTermo(p) { const a = numero(p.tMax), b = numero(p.tRef); if (!isFinite(a) || !isFinite(b) || p.tMax === '' || p.tRef === '') return ''; const d = Math.round((a - b) * 10) / 10; return d > 15 ? 'REPARAR YA' : d >= 4 ? 'PROBABLE' : d >= 1 ? 'POSIBLE' : 'NORMAL'; }
+function pTermo(m, eq) {
+  eq.termo = eq.termo || [];
+  const col = { 'REPARAR YA': 'R', PROBABLE: 'am', POSIBLE: 'am', NORMAL: 'V' };
+  return '<div class="card"><h3>Termografía por punto<span class="der">ΔT entre componentes similares (NETA MTS)</span></h3>' +
+    '<div class="nota" style="margin-bottom:8px">Por cada punto: ubicación (ej. borne fase R de la protección general), T° máxima, T° de referencia, la imagen térmica y la normal. Se guarda en la carpeta 02 - TERMOGRAFÍAS. Necesita conexión y que el tablero ya esté subido.</div>' +
+    eq.termo.map((p, i) => { const s = sevTermo(p); return '<div class="item"><div class="fila"><b class="mono">P' + (i + 1) + '</b>' + (s ? '<span class="chip ' + col[s] + '">ΔT ' + (Math.round((numero(p.tMax) - numero(p.tRef)) * 10) / 10) + ' °C · ' + s + '</span>' : '') + '<button class="lnk" style="margin-left:auto" onclick="eqActual().termo.splice(' + i + ',1);guardar(mantActual());render()">✕ quitar</button></div>' +
+      '<div class="grid2"><div><label class="f">Ubicación</label><input value="' + esc(p.ubicacion) + '" oninput="termo(' + i + ',\'ubicacion\',this.value)"></div><div><label class="f">Conductor o componente</label><input value="' + esc(p.conductor) + '" oninput="termo(' + i + ',\'conductor\',this.value)"></div></div>' +
+      '<div class="grid2"><div><label class="f">T° máxima (°C)</label><input inputmode="decimal" value="' + esc(p.tMax) + '" oninput="termo(' + i + ',\'tMax\',this.value)" onchange="render()"></div><div><label class="f">T° de referencia (°C)</label><input inputmode="decimal" value="' + esc(p.tRef) + '" oninput="termo(' + i + ',\'tRef\',this.value)" onchange="render()"></div></div>' +
+      '<div class="grid2"><div class="foto-slot">' + (p.ir ? miniatura(p.ir) : '<div class="vacio">🌡</div>') + '<button class="btn sec chico" onclick="pedirFoto({termo:{i:' + i + ',campo:\'ir\'}},true)">Imagen térmica</button></div>' +
+      '<div class="foto-slot">' + (p.vis ? miniatura(p.vis) : '<div class="vacio">📷</div>') + '<button class="btn sec chico" onclick="pedirFoto({termo:{i:' + i + ',campo:\'vis\'}},true)">Imagen normal</button></div></div></div>'; }).join('') +
+    '<div class="fila" style="margin-top:8px"><button class="btn sec chico" onclick="eqActual().termo.push({ubicacion:\'\',conductor:\'\',tMax:\'\',tRef:\'\',ir:\'\',vis:\'\'});guardar(mantActual());render()">＋ Punto</button></div></div>' +
+    '<div id="termo-res"></div><div class="fila"><button class="btn" onclick="guardarTermo(this)"' + (eq.termo.length ? '' : ' disabled') + '>Subir termografía</button>' +
+    (eq.subido ? '' : '<span class="nota">Primero sube el tablero (botón «Guardar avance y subir» en Cierre).</span>') + '</div>';
+}
+function termo(i, k, v) { eqActual().termo[i][k] = v; guardar(mantActual()); }
+async function guardarTermo(btn) {
+  const m = mantActual(), eq = eqActual();
+  btn.disabled = true; cargando(true, 'Subiendo termografía…');
+  try {
+    const puntos = [];
+    for (const p of eq.termo) {
+      const urls = {};
+      for (const k of ['ir', 'vis']) {
+        const a = await archivo(p[k]);
+        if (a && !a.url) { const d = await api('subirArchivo', { id: a.id, mantId: m.id, tableroMantId: eq.id, tipo: a.tipo, nombre: a.nombre, mime: a.mime, base64: a.data.split(',')[1] }); a.url = d.url; await guardarArchivo(a); }
+        urls[k] = a ? a.url : '';
+      }
+      puntos.push({ ubicacion: p.ubicacion, conductor: p.conductor, tMax: p.tMax, tRef: p.tRef, imgIrUrl: urls.ir, imgVisUrl: urls.vis });
+    }
+    const d = await api('guardarTermografia', { tableroMantId: eq.id, puntos: puntos });
+    const graves = d.puntos.filter((x) => x.severidad === 'REPARAR YA').length;
+    $('termo-res').innerHTML = '<div class="aviso ok">✔ Termografía subida (' + d.puntos.length + ' puntos).' + (graves ? ' <b style="color:var(--rojo)">' + graves + ' para reparar ya: regístralos también como hallazgo en el checklist.</b>' : '') + '</div>';
+  } catch (e) { $('termo-res').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; }
+  finally { btn.disabled = false; cargando(false); }
+}
+
+// ─── etiqueta QR ──────────────────────────────────────────────
+function vEtiqueta() {
+  const m = mantActual(), eq = eqActual(); if (!eq || !eq.tablero.codigoQr) return vMant();
+  const cfg = (CFG && CFG.config) || {}, url = URL_WEB + '?t=' + eq.tablero.codigoQr;
+  let svg = '';
+  if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+  const contacto = [cfg.EMPRESA_TELEFONO, cfg.EMPRESA_CORREO, cfg.EMPRESA_WEB].filter(Boolean).map(esc).join('<br>');
+  const et = (chica) => '<div class="etiqueta' + (chica ? ' chica' : '') + '"><div class="qr">' + (svg || 'QR') + '</div><div style="display:flex;flex-direction:column;gap:1mm;min-width:0">' +
+    '<img src="logo-senercom.png" style="height:' + (chica ? '7' : '12') + 'mm;width:auto;align-self:flex-start"><b style="font-size:' + (chica ? '8' : '12') + 'pt">' + esc(eq.tablero.tag) + '</b>' +
+    '<span class="mono" style="font-size:' + (chica ? '6' : '8') + 'pt">' + esc(eq.tablero.codigoQr) + '</span>' + (chica ? '' : '<span>' + esc(cfg.EMPRESA_LEMA || 'Mantenimiento eléctrico') + ' · ' + esc(cfg.EMPRESA_NOMBRE || 'SENERCOM Ltda.') + '</span><span style="color:#6B7280">' + contacto + '</span>') + '</div></div>';
+  return '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← volver</button></div><div class="card"><h3>Etiqueta QR ' + esc(delU(plantillaDe(m.plantilla))) + '</h3>' +
+    (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO): Carlos lo confirma antes de imprimir.</div>') +
+    '<div class="imprimir">' + et(false) + et(true) + '</div><div class="nota" style="text-align:center">El QR abre la ficha pública: TAG, última y próxima mantención. Sin datos del cliente.</div>' +
+    '<div class="fila" style="justify-content:center;margin-top:10px"><button class="btn" onclick="window.print()">🖨 Imprimir</button></div></div>';
+}
+
+// ─── vista: sincronización ────────────────────────────────────
+function vSync() {
+  const desc = (q) => {
+    const m = MANTS.find((x) => x.id === q.mantId), eq = m && m.eqs.find((e) => e.id === (q.eqId || q.id));
+    const quien = m ? m.obra + (eq ? ' · ' + (eq.tablero.tag || 'equipo ' + eq.n) : '') : '(borrado)';
+    return q.tipo === 'mant' ? 'Datos del mantenimiento · ' + quien : q.tipo === 'eq' ? (q.cerrado ? 'Cierre del equipo · ' : 'Checklist · ') + quien : 'Archivo (' + ((ARCH[q.id] && ARCH[q.id].tipo) || 'foto') + ') · ' + quien;
+  };
+  const sesion = token && Date.now() < tokenVence;
+  return '<div class="card"><h3>Sincronización<span class="der">' + COLA.length + ' por subir</span></h3>' +
+    (colaError ? '<div class="aviso err"><b>El servidor rechazó un envío:</b> ' + esc(colaError) + '<br>Corrige el dato (si corresponde) y presiona «Subir ahora».</div>' : '') +
+    (ultimoRed ? '<div class="aviso amb">' + esc(ultimoRed) + ' Se reintenta al volver la señal.</div>' : '') +
+    (!sesion ? '<div class="aviso info">La sesión de Google no está activa: los datos quedan guardados en el teléfono. Inicia sesión para subirlos.</div>' : '') +
+    (COLA.length ? '<table><tr><th>#</th><th>Envío</th></tr>' + COLA.map((q, i) => '<tr><td class="mono">' + (i + 1) + '</td><td>' + esc(desc(q)) + '</td></tr>').join('') + '</table>' : '<div class="aviso ok">✔ Todo está subido.</div>') +
+    '<div class="fila" style="margin-top:12px"><button class="btn" onclick="sincronizar(true)"' + (COLA.length && !sincronizando ? '' : ' disabled') + '>Subir ahora</button>' +
+    (!sesion ? '<button class="btn sec" onclick="iniciarSesionParaSubir()">Iniciar sesión</button>' : '') +
+    '<button class="btn sec" onclick="actualizarChecklist(this)">Actualizar checklist</button></div>' +
+    '<div class="nota" style="margin-top:10px">Cuenta: ' + esc(correo || '—') + ' · Checklist del ' + esc((CFG && CFG.guardado) || '—') + ' · <span id="espacio"></span></div></div>';
+}
+async function actualizarChecklist(btn) {
+  btn.disabled = true;
+  try { await cargarConfig(); render(); } catch (e) { avisar(e.sinSesion || e.red ? 'Necesitas conexión y sesión iniciada.' : e.message); } finally { btn.disabled = false; }
+}
+
+// ─── vista: procedimientos ────────────────────────────────────
+function vProcs() {
+  if (!CFG) return vInicio();
+  return '<div class="card"><h3>Checklist y su procedimiento</h3><div class="nota" style="margin-bottom:8px">Links copiados del listado maestro FOR-SGC-005. Un checklist sin procedimiento con link no se puede usar.</div>' +
+    '<div class="tabla-scroll"><table><tr><th>Checklist</th><th>Estado</th><th>Procedimiento</th><th>Apoyo</th></tr>' + CFG.plantillas.map((p) => '<tr><td><b class="mono">' + esc(p.codigo) + '</b> REV ' + esc(p.rev) + '<br>' + esc(p.nombre) + '</td>' +
+      '<td>' + (p.activa ? '<span class="chip V">activo</span>' : '<span class="chip">por cargar</span>') + '</td>' +
+      '<td>' + (p.procedimiento ? '<a href="' + esc(p.procedimiento.link) + '" target="_blank" rel="noopener">' + esc(p.procedimiento.codigo) + ' REV ' + esc(p.procedimiento.rev) + '</a><br><span class="nota">' + esc(p.procedimiento.nombre) + '</span>' : '<span class="nota">sin procedimiento</span>') + '</td>' +
+      '<td>' + (p.apoyo || []).map((a) => '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.codigo) + '</a>').join('<br>') + '</td></tr>').join('') + '</table></div></div>';
+}
+
+// ─── ficha pública del QR (?t=TB-000001, sin sesión) ──────────
+async function fichaPublica(codigo) {
+  document.querySelector('.layout').innerHTML = '<main id="main"><div class="card"><div class="nota">Cargando…</div></div></main>';
+  $('gate').style.display = 'none'; $('pill').style.display = 'none';
+  let d;
+  try {
+    if (window.__MOCK__) d = await window.__MOCK__('ficha', { t: codigo });
+    else { if (!BACKEND_URL) throw new Error('Ficha no disponible.'); d = await fetch(BACKEND_URL + '?t=' + encodeURIComponent(codigo), { credentials: 'omit' }).then((r) => r.json()); }
+  } catch (e) { d = { ok: false, error: 'No se pudo consultar la ficha. Revisa la conexión.' }; }
+  const c = d.contacto || {};
+  $('main').innerHTML = '<div class="card" style="max-width:460px;margin:20px auto"><h3>Ficha del tablero<span class="der mono">' + esc(codigo) + '</span></h3>' +
+    (d.ok ? '<div style="font-size:20px;font-weight:700;color:var(--teal)">' + esc(d.tag) + '</div><div class="nota">' + esc(d.nombre) + '</div>' +
+      '<table style="margin-top:12px"><tr><td>Última mantención</td><td><b>' + esc(d.ultimaMantencion || '—') + '</b></td></tr><tr><td>Resultado</td><td><b>' + esc(d.resultado || '—') + '</b></td></tr><tr><td>Próxima mantención</td><td><b>' + esc(d.proximaMantencion || '—') + '</b></td></tr></table>'
+      : '<div class="aviso amb">' + esc(d.error || 'Tablero no registrado.') + '</div>') +
+    '<div class="nota" style="margin-top:14px">Mantenido por <b>' + esc(c.empresa || 'SENERCOM Ltda.') + '</b><br>' + [c.telefono, c.correo, c.web].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+}
+
+// ─── protección de datos ──────────────────────────────────────
+function aceptarLpdp() { try { localStorage.setItem(LPDP_KEY, '1'); } catch (e) {} $('lpdp-banner').style.display = 'none'; }
+function verificarLpdp() { try { if (!localStorage.getItem(LPDP_KEY)) $('lpdp-banner').style.display = 'flex'; } catch (e) {} }
+
+// ─── arranque ─────────────────────────────────────────────────
+let PLANTILLA_INICIAL = '';
+// Si se entró desde el portal con ?p=, abre «nuevo mantenimiento» con ese checklist (una sola vez).
+function abrirPlantillaInicial() {
+  if (!PLANTILLA_INICIAL || !CFG) return false;
+  const cod = PLANTILLA_INICIAL; PLANTILLA_INICIAL = '';
+  const pl = (CFG.plantillas || []).find((x) => x.codigo === cod && x.activa);
+  if (!pl) { avisar('El checklist ' + cod + ' no está activo en la app.'); return false; }
+  nuevoMant(); editMant.plantilla = cod; render(); return true;
+}
+async function iniciar() {
+  $('gate-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP;
+  const t = new URLSearchParams(location.search).get('t');
+  if (t) { fichaPublica(String(t).toUpperCase()); return; }
+  // ?p=FOR-TEC-002: viene del portal con el tipo de mantenimiento elegido; se abre un mantenimiento nuevo con ese checklist.
+  const pIni = new URLSearchParams(location.search).get('p');
+  if (pIni) { PLANTILLA_INICIAL = String(pIni).toUpperCase(); history.replaceState(null, '', location.pathname); }
+  verificarLpdp();
+  try { await abrirDB(); } catch (e) { $('gate-msg').innerHTML = '<div class="aviso err">Este navegador no permite guardar datos (IndexedDB): ' + esc(e.message) + '</div>'; return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  CFG = await dbGet('kv', 'config'); if (CFG) indexar();
+  MANTS = await dbAll('mants'); await refrescarCola();
+  correo = localStorage.getItem('mt_correo') || '';
+  try { const s = JSON.parse(sessionStorage.getItem('mt_tok') || 'null'); if (s && s.v > Date.now()) { token = s.t; tokenVence = s.v; } } catch (e) {}
+  cargarLogo();
+  history.replaceState({ n: 0 }, '');
+  if (!BACKEND_URL && !window.__MOCK__) $('gate-msg').innerHTML = '<div class="aviso amb">La app aún no está conectada a su backend. Falta implementar la app web y pegar su URL.</div>';
+  if (token) { $('gate').style.display = 'none'; render(); pintarEstado(); try { await cargarConfig(); render(); } catch (e) {} abrirPlantillaInicial(); sincronizar(); return; }
+  if (CFG) $('btn-offline').style.display = '';
+  pintarEstado();
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+iniciar();
+</script>
+</body>
+</html>
