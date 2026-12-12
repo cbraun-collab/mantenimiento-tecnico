@@ -88,7 +88,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:
 <ol><li>Menú <b>＋ Nuevo</b> (o desde el portal, el link del tipo de mantenimiento, que ya trae el checklist elegido).</li>
 <li>Elige el <b>checklist</b>: aparece su procedimiento con el link y los procedimientos de apoyo. Léelo antes de empezar.</li>
 <li>Escribe el <b>código de la obra</b> (código de presupuesto, ej. <span class="mono">006-002-O26-PS</span>) y presiona «Verificar»: la app busca la carpeta de la obra en Drive.</li>
-<li>Completa RUT y nombre del cliente, contacto, ingeniero a cargo (correo @senercom.cl), técnicos y periodicidad (meses hasta la próxima mantención).</li>
+<li>Completa RUT y nombre del cliente y su contacto. Elige de la lista al <b>ingeniero a cargo</b> y marca a los <b>técnicos</b> (uno o más; si alguien no está en la lista, escríbelo en «Otros»). Indica la periodicidad (meses hasta la próxima mantención).</li>
 <li>Marca los <b>equipos de medición</b> usados. Si la calibración está vencida aparece en rojo.</li></ol>
 <p>Los archivos quedan en la obra: <span class="mono">02 - EJECUCIÓN PROYECTO / 19 - ASBUILT / MANTENIMIENTO &lt;TIPO&gt; &lt;fecha&gt;</span>.</p>
 </section>
@@ -146,7 +146,10 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:
 <ol><li>Con todos los equipos cerrados y todo subido, en la pantalla del mantenimiento aparece <b>«Informe consolidado»</b>.</li>
 <li>Marca o desmarca <b>«Incluir valorización referencial»</b>. Decide el ingeniero: los valores son referenciales (hoja PRECIOS) y no son una oferta.</li>
 <li><b>📄 Generar informe</b>: en un minuto queda un <b>Google Doc editable</b> y un PDF borrador en <span class="mono">03 - INFORME CONSOLIDADO</span>.</li>
-<li>El ingeniero revisa y completa el Doc (sobre todo «Conclusiones»). Luego lo aprueba Carlos.</li></ol>
+<li>El ingeniero revisa y completa el Doc (sobre todo «Conclusiones»).</li>
+<li>En la app, el ingeniero a cargo presiona <b>✍️ Aprobar y firmar</b>: se pone su firma digitalizada en el Doc y queda un PDF nuevo.</li>
+<li>Después Gerencia presiona <b>✍️ Aprobar y firmar (Gerencia)</b> y queda el PDF <b>«(APROBADO)»</b>, listo para enviar al cliente.</li></ol>
+<p>La firma del cliente («Recibí conforme») sale de la firma que dio al cerrar el checklist. El pie de cada página lleva los datos de SENERCOM y al final va la nota de protección de datos personales (Ley 19.628 / 21.719).</p>
 <p>Contenido: antecedentes y equipos de medición, resumen por equipo, hallazgos con referencia normativa y recomendación, detalle por equipo con fotos y mediciones, termografía, trabajos recomendados (con o sin valores), conclusiones y firmas.</p>
 </section>
 
@@ -161,6 +164,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:
 <tr><td>LIMITES</td><td>Rangos verde / amarillo / rojo de las mediciones, con su fuente.</td></tr>
 <tr><td>NORMA</td><td>Por ítem: referencia normativa, criticidad, si es valorizable y recomendación.</td></tr>
 <tr><td>PRECIOS</td><td>Valores referenciales netos para la valorización del informe. Actualizar fecha al cambiar.</td></tr>
+<tr><td>PERSONAL</td><td>Ingenieros, técnicos y gerente para las listas; ID de la firma digitalizada de cada ingeniero y del gerente.</td></tr>
 <tr><td>CONFIG</td><td>Datos de la empresa para la etiqueta, periodicidad por defecto, copia del aviso crítico.</td></tr>
 <tr><td>EQUIPOS_MEDICION</td><td>Instrumentos con n° de serie y calibración vigente.</td></tr></table>
 <p>Los procedimientos (link y revisión) se leen del listado maestro FOR-SGC-005 con <span class="mono">actualizarProcedimientos()</span>.</p>
@@ -172,6 +176,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:
 <tr><td>«La sesión de Google venció»</td><td>Vuelve a iniciar sesión; lo pendiente sigue guardado.</td></tr>
 <tr><td>«No se encontró la carpeta de la obra»</td><td>Revisa el código de presupuesto; la obra debe existir en 1.- OBRAS.</td></tr>
 <tr><td>«Para cerrar, cada hallazgo necesita su foto»</td><td>Toma la foto del hallazgo indicado y cierra de nuevo.</td></tr>
+<tr><td>«Falta tu firma digitalizada en la hoja PERSONAL»</td><td>Pide que carguen tu firma (PNG en Drive) y su ID en la hoja PERSONAL.</td></tr>
 <tr><td>El checklist está bloqueado</td><td>Completa el paso de seguridad.</td></tr>
 <tr><td>«N por subir» no baja</td><td>Revisa la señal; en Sincronización mira el error y presiona «Subir ahora».</td></tr></table>
 <p>Soporte: <a href="mailto:contacto@senercom.cl">contacto@senercom.cl</a></p>

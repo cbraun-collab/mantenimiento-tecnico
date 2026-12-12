@@ -659,7 +659,7 @@ function vInicio() {
     (cerrados.length ? '<div class="card"><h3>Cerrados en este teléfono<span class="der">' + cerrados.length + '</span></h3>' + cerrados.map(fila).join('') + '</div>' : '') +
     '<div class="nota">' + activas + ' checklist activos · configuración del ' + esc(CFG.guardado || '') + (window.__MOCK__ ? ' · <b>MODO PRUEBA (backend simulado)</b>' : '') + '</div>';
 }
-function abrirMant(id) { ir('mant', { mantId: id, eqId: null }); }
+function abrirMant(id) { ir('mant', { mantId: id, eqId: null }); refrescarInformes(MANTS.find((x) => x.id === id)); }
 
 // ─── vista: cabecera (nuevo o editar) ─────────────────────────
 function nuevoMant() {
@@ -697,14 +697,37 @@ function vCabecera() {
     '<div class="grid2"><div><label class="f">RUT del cliente</label><input value="' + esc(e.rutCliente) + '" placeholder="77118789-7" onchange="editMant.rutCliente=normalizarRut(this.value);this.value=editMant.rutCliente"></div>' +
     '<div><label class="f">Cliente</label><input value="' + esc(e.cliente) + '" onchange="editMant.cliente=this.value.trim()"></div></div>' +
     '<div class="grid2"><div><label class="f">Contacto del cliente (quien recibe y firma)</label><input value="' + esc(e.contactoCliente) + '" onchange="editMant.contactoCliente=this.value.trim()"></div>' +
-    '<div><label class="f">Ingeniero a cargo (correo @senercom.cl)</label><input type="email" value="' + esc(e.ingeniero) + '" placeholder="nombre@senercom.cl" onchange="editMant.ingeniero=this.value.trim().toLowerCase()"></div></div>' +
-    '<div class="grid2"><div><label class="f">Técnicos (separados por coma)</label><input value="' + esc(e.tecnicos.join(', ')) + '" onchange="editMant.tecnicos=this.value.split(\',\').map(s=>s.trim()).filter(Boolean)"></div>' +
+    '<div><label class="f">Ingeniero a cargo</label>' + selIngeniero(e) + '</div></div>' +
+    '<div class="grid2"><div><label class="f">Técnicos (uno o más)</label>' + selTecnicos(e) + '</div>' +
     '<div><label class="f">Próxima mantención en (meses)</label><input type="number" min="1" max="60" value="' + esc(e.periodicidadMeses) + '" onchange="editMant.periodicidadMeses=Number(this.value)||12"></div></div>' +
     '</div><div class="card"><h3>Equipos de medición usados</h3>' + (equipos || '<div class="nota">No hay equipos de medición cargados en la hoja EQUIPOS_MEDICION.</div>') +
     '<div class="nota" style="margin-top:6px">El informe muestra el equipo, su serie y la calibración; si está vencida, lo advierte.</div></div>' +
     '<div id="cab-err"></div><div class="fila"><button class="btn" onclick="guardarCabecera(this)">' + (e.nuevo ? 'Crear mantenimiento' : 'Guardar cambios') + '</button>' +
     '<button class="btn sec" onclick="history.back()">Cancelar</button></div>';
 }
+// Personal desde la hoja PERSONAL (backend): ingeniero a cargo (ingenieros y gerente) y técnicos.
+function personalDe(roles) { return (CFG.personal || []).filter((x) => roles.indexOf(String(x.rol).toUpperCase()) >= 0); }
+function selIngeniero(e) {
+  const l = personalDe(['INGENIERO', 'GERENTE']);
+  if (!l.length) return '<input type="email" value="' + esc(e.ingeniero) + '" placeholder="nombre@senercom.cl" onchange="editMant.ingeniero=this.value.trim().toLowerCase()"><div class="nota">No se pudo leer la lista de ingenieros (Control de Asistencia). Escribe el correo.</div>';
+  const fuera = e.ingeniero && !l.some((x) => String(x.correo).toLowerCase() === e.ingeniero);
+  return '<select onchange="editMant.ingeniero=this.value"><option value="">Elegir…</option>' +
+    l.map((x) => '<option value="' + esc(String(x.correo).toLowerCase()) + '"' + (String(x.correo).toLowerCase() === e.ingeniero ? ' selected' : '') + '>' + esc(x.nombre) + (x.cargo ? ' · ' + esc(x.cargo) : '') + '</option>').join('') +
+    (fuera ? '<option selected value="' + esc(e.ingeniero) + '">' + esc(e.ingeniero) + '</option>' : '') + '</select>';
+}
+function selTecnicos(e) {
+  const l = personalDe(['TECNICO']), nombres = l.map((x) => x.nombre);
+  const otros = e.tecnicos.filter((t) => nombres.indexOf(t) < 0);
+  return (l.length ? '<div class="fila" style="gap:4px 14px;margin-bottom:6px">' + l.map((x) => '<label class="fila" style="font-size:13.5px;gap:6px"><input type="checkbox"' + (e.tecnicos.indexOf(x.nombre) >= 0 ? ' checked' : '') +
+    ' onchange="marcarTecnico(\'' + esc(x.nombre).replace(/'/g, '&#39;') + '\',this.checked)">' + esc(x.nombre) + (x.cargo ? ' <span style="color:var(--gt);font-size:11.5px">· ' + esc(x.cargo) + '</span>' : '') + '</label>').join('') + '</div>' : '') +
+    '<input value="' + esc(otros.join(', ')) + '" placeholder="' + (l.length ? 'Otros (separados por coma)' : 'Nombres separados por coma') + '" onchange="otrosTecnicos(this.value)">';
+}
+function marcarTecnico(n, on) { const t = editMant.tecnicos.filter((x) => x !== n); if (on) t.push(n); editMant.tecnicos = t; }
+function otrosTecnicos(v) {
+  const nombres = personalDe(['TECNICO']).map((x) => x.nombre);
+  editMant.tecnicos = editMant.tecnicos.filter((t) => nombres.indexOf(t) >= 0).concat(v.split(',').map((x) => x.trim()).filter(Boolean));
+}
+function nombrePersona(c) { const x = (CFG.personal || []).find((p) => String(p.correo).toLowerCase() === String(c || '').toLowerCase()); return x ? x.nombre : c; }
 function marcarEquipoMedicion(id, on) { const l = editMant.equipos.filter((x) => x !== id); if (on) l.push(id); editMant.equipos = l; }
 async function verificarObra(btn) {
   const c = editMant.obra; if (!c) { avisar('Escribe el código de la obra.'); return; }
@@ -783,14 +806,19 @@ function vMant() {
 function cardInforme(m) {
   const infs = m.informes || [];
   const pend = COLA.some((q) => q.mantId === m.id);
-  return '<div class="card"><h3>Informe consolidado <span class="mono" style="font-size:12px;color:var(--gt)">FOR-TEC-038</span></h3>' +
+  const yo = (CFG.personal || []).find((p) => String(p.correo).toLowerCase() === correo);
+  const soyIng = correo === String(m.ingeniero || '').toLowerCase(), soyRev = yo && String(yo.rol).toUpperCase() === 'GERENTE';
+  const estado = (i) => i.aproboRev ? '<span class="chip V">Aprobado</span>' : i.aproboIng ? '<span class="chip am">Firmado por el ingeniero · falta Gerencia</span>' : '<span class="chip am">Borrador</span>';
+  const botonAprobar = (i) => i.docId && !i.aproboRev && ((!i.aproboIng && soyIng) || (i.aproboIng && soyRev)) ?
+    '<button class="btn chico" style="margin-top:6px" onclick="aprobarInforme(this,\'' + esc(i.docId) + '\')">✍️ Aprobar y firmar' + (i.aproboIng ? ' (Gerencia)' : '') + '</button>' : '';
+  return '<div class="card"><h3>Informe consolidado</h3>' +
     '<div class="nota">Se arma un Google Doc editable en la carpeta «03 - INFORME CONSOLIDADO» de la obra, con todos los equipos, hallazgos con foto y su norma. ' +
-    'El ingeniero lo revisa y corrige; luego lo aprueba Carlos.</div>' +
+    'El ingeniero a cargo (' + esc(nombrePersona(m.ingeniero) || '—') + ') lo revisa, corrige y lo aprueba: ahí se pone su firma digitalizada. Después lo aprueba Gerencia y queda el PDF «APROBADO». La firma del cliente sale del cierre del checklist.</div>' +
     '<label class="fila" style="margin:10px 0;font-size:13.5px"><input type="checkbox" id="inf-valores" checked> <span>Incluir <b>valorización referencial</b> de los trabajos recomendados (el ingeniero decide; se puede quitar después en el Doc)</span></label>' +
     (pend ? '<div class="aviso amb">Primero sube todo lo pendiente de este mantenimiento (Sincronización).</div>' :
       '<button class="btn" id="btn-informe" onclick="generarInforme(this)">📄 Generar informe</button>') +
     (infs.length ? '<div style="margin-top:12px">' + infs.map((i) => '<div class="lista-item" style="cursor:default"><div><div class="t">' + esc(i.fecha) + (i.conValores ? ' · con valores' : ' · sin valores') + '</div>' +
-      '<div class="s">' + i.equipos + ' equipo(s) · ' + i.hallazgos + ' hallazgo(s)' + (i.conValores ? ' · total ref. ' + clp(i.total) : '') + '</div></div>' +
+      '<div class="s">' + (i.equipos != null ? i.equipos + ' equipo(s) · ' + i.hallazgos + ' hallazgo(s)' : '') + (i.conValores ? ' · total ref. ' + clp(i.total) : '') + '</div><div style="margin-top:4px">' + estado(i) + '</div>' + botonAprobar(i) + '</div>' +
       '<div class="d"><a href="' + esc(i.docUrl) + '" target="_blank" rel="noopener">Doc ↗</a><br><a href="' + esc(i.pdfUrl) + '" target="_blank" rel="noopener">PDF ↗</a></div></div>').join('') + '</div>' : '') +
     '</div>';
 }
@@ -802,11 +830,35 @@ async function generarInforme(btn) {
   btn.disabled = true; cargando(true, 'Armando el informe… (puede tardar un minuto)');
   try {
     const d = await api('generarInforme', { mantId: m.id, conValores: conValores });
-    (m.informes = m.informes || []).unshift({ fecha: new Date().toLocaleString('es-CL'), docUrl: d.docUrl, pdfUrl: d.pdfUrl, conValores: conValores, total: d.total, equipos: d.equipos, hallazgos: d.hallazgos });
+    (m.informes = m.informes || []).unshift({ fecha: new Date().toLocaleString('es-CL'), docId: d.docId, docUrl: d.docUrl, pdfUrl: d.pdfUrl, conValores: conValores, total: d.total, equipos: d.equipos, hallazgos: d.hallazgos });
     await guardar(m, true); render();
     avisar('Informe listo. Quedó en la carpeta 03 - INFORME CONSOLIDADO de la obra.');
   } catch (e) { avisar(e.sinSesion ? 'Inicia sesión con Google para generar el informe.' : 'No se pudo generar el informe: ' + e.message); btn.disabled = false; }
   finally { cargando(false); }
+}
+async function aprobarInforme(btn, docId) {
+  const m = mantActual();
+  if (!confirm('¿Revisaste el Doc? Al aprobar se pone tu firma digitalizada y se arma un PDF nuevo.')) return;
+  btn.disabled = true; cargando(true, 'Firmando el informe…');
+  try {
+    const d = await api('aprobarInforme', { docId: docId });
+    const i = (m.informes || []).find((x) => x.docId === docId);
+    if (i) { if (d.rol === 'ING') i.aproboIng = nombrePersona(correo); else i.aproboRev = nombrePersona(correo); i.pdfUrl = d.pdfUrl; }
+    await guardar(m, true); render();
+    avisar(d.final ? 'Informe aprobado. Quedó el PDF «APROBADO» en la carpeta de la obra.' : 'Firmado. Ahora falta la aprobación de Gerencia.');
+  } catch (e) { avisar(e.sinSesion ? 'Inicia sesión con Google para aprobar.' : 'No se pudo aprobar: ' + e.message); btn.disabled = false; }
+  finally { cargando(false); }
+}
+// Trae del registro el estado de aprobación de los informes (otro usuario pudo aprobar).
+async function refrescarInformes(m) {
+  if (!m || !(m.informes || []).length || !navigator.onLine || window.__MOCK__) return;
+  try {
+    const d = await api('informes', { mantId: m.id }, true);
+    let cambio = false;
+    (d.informes || []).forEach((r) => { const i = m.informes.find((x) => x.docId === r.docId || x.docUrl.indexOf(r.docId) >= 0);
+      if (i && (i.aproboIng !== r.aproboIng || i.aproboRev !== r.aproboRev)) { i.docId = r.docId; i.aproboIng = r.aproboIng; i.aproboRev = r.aproboRev; i.pdfUrl = r.pdfUrl; cambio = true; } });
+    if (cambio) { await guardar(m, true); if (vista === 'mant') render(); }
+  } catch (e) { /* lectura opcional */ }
 }
 async function estadoHallazgo(id, sel) {
   const estado = sel.value; if (!estado) return;
