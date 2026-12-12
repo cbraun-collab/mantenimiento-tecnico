@@ -123,7 +123,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
 #lpdp-banner h3{margin:0 0 12px;font-size:15px;color:#003B49}
 #lpdp-banner p{font-size:12.5px;color:#1F2937;line-height:1.6;margin:0 0 12px}
 #lpdp-banner label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:#FDE3D8;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;font-weight:600;color:#003B49}
-.etiqueta{width:10cm;height:6cm;border:1px solid #9CA3AF;border-radius:6px;padding:4mm;display:flex;gap:4mm;background:#fff;color:#003B49;font-size:9pt;margin:8px auto}
+.etiqueta{width:10cm;height:6cm;border:1px solid #9CA3AF;border-radius:6px;padding:3.5mm;display:flex;gap:3.5mm;background:#fff;color:#003B49;font-size:8pt;line-height:1.25;margin:8px auto;overflow:hidden;box-sizing:border-box}
 .etiqueta.chica{width:7cm;height:3cm;padding:2mm;font-size:6.5pt;gap:2mm}
 .etiqueta .qr svg{width:100%;height:100%}
 .etiqueta .qr{width:3.6cm;height:3.6cm;flex-shrink:0}.etiqueta.chica .qr{width:2.4cm;height:2.4cm}
@@ -1397,13 +1397,25 @@ function vEtiqueta() {
   const cfg = (CFG && CFG.config) || {}, url = URL_WEB + '?t=' + eq.tablero.codigoQr;
   let svg = '';
   if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
-  const contacto = [cfg.EMPRESA_TELEFONO, cfg.EMPRESA_CORREO, cfg.EMPRESA_WEB].filter(Boolean).map(esc).join('<br>');
-  const et = (chica) => '<div class="etiqueta' + (chica ? ' chica' : '') + '"><div class="qr">' + (svg || 'QR') + '</div><div style="display:flex;flex-direction:column;gap:1mm;min-width:0">' +
-    '<img src="logo-senercom.png" style="height:' + (chica ? '7' : '12') + 'mm;width:auto;align-self:flex-start"><b style="font-size:' + (chica ? '8' : '12') + 'pt">' + esc(eq.tablero.tag) + '</b>' +
-    '<span class="mono" style="font-size:' + (chica ? '6' : '8') + 'pt">' + esc(eq.tablero.codigoQr) + '</span>' + (chica ? '' : '<span>' + esc(cfg.EMPRESA_LEMA || 'Mantenimiento eléctrico') + ' · ' + esc(cfg.EMPRESA_NOMBRE || 'SENERCOM Ltda.') + '</span><span style="color:#6B7280">' + contacto + '</span>') + '</div></div>';
+  // Etiqueta de marketing (Carlos, 12-12-2026): logo, datos de SENERCOM y fecha de la mantención, en todos los tipos de mantenimiento.
+  const fono = cfg.EMPRESA_TELEFONO ? 'Fono ' + cfg.EMPRESA_TELEFONO : '';
+  const prox = (() => { const p = String(m.fecha || '').split('-'), n = Number(m.periodicidadMeses) || 0; if (p.length < 3 || !n) return '';
+    const d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1); return ('0' + (d.getMonth() + 1)).slice(-2) + '-' + d.getFullYear(); })();
+  const fechas = '<b>Mantención:</b> ' + esc(dma(m.fecha)) + (prox ? '<br><b>Próxima:</b> ' + esc(prox) : '');
+  const et = (chica) => '<div class="etiqueta' + (chica ? ' chica' : '') + '"><div style="display:flex;flex-direction:column;align-items:center;gap:1mm;flex-shrink:0">' +
+    '<div class="qr">' + (svg || 'QR') + '</div><span class="mono" style="font-size:' + (chica ? '5.5' : '7') + 'pt">' + esc(eq.tablero.codigoQr) + '</span></div>' +
+    '<div style="display:flex;flex-direction:column;gap:' + (chica ? '0.6' : '1.2') + 'mm;min-width:0">' +
+    '<img src="logo-senercom.png" style="height:' + (chica ? '6' : '9') + 'mm;width:auto;align-self:flex-start">' +
+    '<b style="font-size:' + (chica ? '7.5' : '11') + 'pt">' + esc(eq.tablero.tag) + '</b>' +
+    '<span style="background:#FDE3D8;border-radius:3px;padding:0.5mm 1.2mm;align-self:flex-start">' + fechas + '</span>' +
+    '<b style="color:#CF4520">' + esc(cfg.EMPRESA_NOMBRE || 'SENERCOM Ltda.') + '</b>' +
+    (chica ? '<span style="color:#374151">' + [fono, cfg.EMPRESA_WEB].filter(Boolean).map(esc).join(' · ') + '</span>'
+           : '<span>' + esc(cfg.EMPRESA_LEMA || 'Mantenimiento eléctrico') + '</span><span style="color:#374151">' + [fono, cfg.EMPRESA_CORREO].filter(Boolean).map(esc).join(' · ') + (cfg.EMPRESA_WEB ? '<br>' + esc(cfg.EMPRESA_WEB) : '') + '</span>' +
+             '<span style="color:#6B7280;font-size:6.5pt">Escanee el QR: ficha e informe</span>') +
+    '</div></div>';
   return '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← volver</button></div><div class="card"><h3>Etiqueta QR ' + esc(delU(plantillaDe(m.plantilla))) + '</h3>' +
     (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO): Carlos lo confirma antes de imprimir.</div>') +
-    '<div class="imprimir">' + et(false) + et(true) + '</div><div class="nota" style="text-align:center">El QR abre la ficha pública: TAG, última y próxima mantención. Sin datos del cliente.</div>' +
+    '<div class="imprimir">' + et(false) + et(true) + '</div><div class="nota" style="text-align:center">El QR abre la ficha del ' + esc(nombreUnidad(plantillaDe(m.plantilla))) + ' (TAG, última y próxima mantención) y, para contactos autorizados del cliente, el informe aprobado. En cada mantención se imprime una etiqueta nueva con su fecha: el código QR se mantiene.</div>' +
     '<div class="fila" style="justify-content:center;margin-top:10px"><button class="btn" onclick="window.print()">🖨 Imprimir</button></div></div>';
 }
 
