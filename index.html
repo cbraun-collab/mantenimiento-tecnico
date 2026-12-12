@@ -163,6 +163,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
   <nav class="menu" id="menu">
     <button data-v="inicio" onclick="ir('inicio')">🏠 Mantenimientos</button>
     <button data-v="nuevo" onclick="nuevoMant()">＋ Nuevo</button>
+    <button data-v="agenda" onclick="abrirAgenda()">📅 Agenda</button>
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
     <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
@@ -634,7 +635,7 @@ function render() {
   $('h-sub').textContent = m && ['mant', 'eq', 'etiqueta', 'cabecera'].indexOf(vista) >= 0 ? (m.obra + ' · ' + (m.cliente || '')) : (correo || 'SENERCOM Ltda.');
   const pl = m && plantillaDe(m.plantilla);
   $('h-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP + (pl && ['mant', 'eq'].indexOf(vista) >= 0 ? ' · ' + pl.codigo + ' REV ' + pl.rev : '');
-  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta }[vista] || vInicio;
+  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda }[vista] || vInicio;
   $('main').innerHTML = f();
   if (vista === 'eq' && act.paso === 'cie') prepararFirmas();
 }
@@ -1417,6 +1418,86 @@ function vEtiqueta() {
     (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO): Carlos lo confirma antes de imprimir.</div>') +
     '<div class="imprimir">' + et(false) + et(true) + '</div><div class="nota" style="text-align:center">El QR abre la ficha del ' + esc(nombreUnidad(plantillaDe(m.plantilla))) + ' (TAG, última y próxima mantención) y, para contactos autorizados del cliente, el informe aprobado. En cada mantención se imprime una etiqueta nueva con su fecha: el código QR se mantiene.</div>' +
     '<div class="fila" style="justify-content:center;margin-top:10px"><button class="btn" onclick="window.print()">🖨 Imprimir</button></div></div>';
+}
+
+// ─── vista: agenda de próximas mantenciones (todos los tipos) ─
+// Lo pendiente por cliente y el botón para apagar el recordatorio cuando el cliente dice que no quiere
+// la mantención (motivo obligatorio + respaldo opcional; queda la trazabilidad en la app).
+let AGENDA = null, agendaErr = '', apagarForm = null;
+async function abrirAgenda() {
+  ir('agenda'); agendaErr = '';
+  try { AGENDA = await api('agenda', {}, true); } catch (e) { agendaErr = e.sinSesion ? 'Inicia sesión con conexión para ver la agenda.' : e.message; }
+  if (vista === 'agenda') render();
+}
+function chipEstado(e) {
+  const c = { 'PENDIENTE (sin carpeta)': 'am', 'CARPETA CREADA': 'teal', 'REALIZADO': 'V', 'RECORDATORIO APAGADO': '' }[e.estado];
+  return '<span class="chip ' + (c || '') + '">' + esc(e.estado === 'PENDIENTE (sin carpeta)' ? (e.vencida ? 'atrasada' : 'pendiente') : e.estado.toLowerCase()) + '</span>';
+}
+function infoApagado(a) {
+  return '<div class="nota">🔕 ' + esc(a.motivo) + ' · ' + esc(a.usuario) + ' · ' + esc(a.fecha) + (a.url ? ' · <a href="' + esc(a.url) + '" target="_blank">respaldo</a>' : '') + '</div>';
+}
+function vAgenda() {
+  if (agendaErr) return '<div class="card"><h3>Agenda de mantenciones</h3><div class="aviso err">' + esc(agendaErr) + '</div></div>';
+  if (!AGENDA) return '<div class="card"><h3>Agenda de mantenciones</h3><div class="nota">Cargando…</div></div>';
+  const tarjeta = (c) => {
+    const f = apagarForm && apagarForm.rut === c.rut;
+    return '<div class="card"><h3>' + esc(c.cliente) + '<span class="der mono">' + esc(c.rut) + '</span></h3>' +
+      '<div class="nota">' + [c.obra && 'Obra ' + c.obra, c.contacto && 'Contacto: ' + c.contacto + (c.correo ? ' (' + c.correo + ')' : ''), c.ingeniero && 'Último ingeniero: ' + c.ingeniero].filter(Boolean).map(esc).join(' · ') + '</div>' +
+      (c.apagadoTodo ? infoApagado(c.apagadoTodo) : '') +
+      '<table style="margin-top:8px"><tr><th>Equipo</th><th>Última</th><th>Próxima</th><th>Estado</th><th></th></tr>' + c.equipos.map((e) =>
+        '<tr><td><b>' + esc(e.tag) + '</b><br><span class="nota mono">' + esc(e.qr) + '</span></td><td>' + esc(e.ultima || '—') + '</td><td>' + esc(e.proxima) + '</td><td>' + chipEstado(e) +
+        (e.apagado && !c.apagadoTodo ? infoApagado(e.apagado) : '') + '</td><td>' +
+        (e.apagado ? '' : (f ? '<label class="nota"><input type="checkbox" ' + (apagarForm.qrs.indexOf(e.qr) >= 0 ? 'checked' : '') + ' onchange="marcarApagar(\'' + esc(e.qr) + '\',this.checked)"> apagar</label>' : '')) + '</td></tr>').join('') + '</table>' +
+      (c.apagadoTodo ? '<button class="btn sec chico" style="margin-top:8px" onclick="reactivar(this,\'' + esc(c.rut) + '\',\'*\')">🔔 Reactivar recordatorio</button>'
+        : f ? formApagar(c) : '<button class="btn sec chico" style="margin-top:8px" onclick="iniciarApagar(\'' + esc(c.rut) + '\')">🔕 Apagar recordatorio</button>') + '</div>';
+  };
+  const venc = AGENDA.clientes.filter((c) => c.equipos.some((e) => e.vencida));
+  const prox = AGENDA.clientes.filter((c) => !c.equipos.some((e) => e.vencida));
+  return '<div class="card"><h3>Agenda de mantenciones<span class="der mono">' + esc(AGENDA.mes) + '</span></h3><div class="nota">Equipos de todos los tipos de mantenimiento con su próxima mantención atrasada o en los próximos 3 meses. Cada mes llega el resumen a contacto@senercom.cl hasta que se crea el mantenimiento. Si el cliente dice que no quiere la mantención, apaga el recordatorio aquí con el motivo.</div></div>' +
+    (venc.length ? '<h3 style="color:#B91C1C;margin:14px 4px 6px">Atrasadas</h3>' + venc.map(tarjeta).join('') : '') +
+    (prox.length ? '<h3 style="margin:14px 4px 6px">Próximos 3 meses</h3>' + prox.map(tarjeta).join('') : '') +
+    (!AGENDA.clientes.length ? '<div class="card"><div class="nota">No hay mantenciones atrasadas ni por vencer en los próximos 3 meses.</div></div>' : '') +
+    (AGENDA.apagados.length ? '<h3 style="margin:14px 4px 6px">Recordatorios apagados</h3><div class="card"><table><tr><th>Cliente</th><th>Equipo</th><th>Motivo</th><th></th></tr>' +
+      AGENDA.apagados.map((a) => '<tr><td>' + esc(a.cliente) + '<br><span class="nota mono">' + esc(a.rut) + '</span></td><td>' + esc(a.tag) + '</td><td>' + infoApagado(a.apagado) + '</td><td><button class="btn sec chico" onclick="reactivar(this,\'' + esc(a.rut) + '\',\'' + esc(a.qr) + '\')">🔔 Reactivar</button></td></tr>').join('') + '</table></div>' : '');
+}
+function iniciarApagar(rut) { apagarForm = { rut: rut, qrs: [], motivo: '', archivo: null }; render(); }
+function marcarApagar(qr, on) { const q = apagarForm.qrs.filter((x) => x !== qr); if (on) q.push(qr); apagarForm.qrs = q; }
+function formApagar(c) {
+  return '<div style="margin-top:10px;border-top:1px solid #E5E7EB;padding-top:10px"><b>Apagar recordatorio</b>' +
+    '<div class="nota">Marca los equipos en la tabla, o no marques ninguno para apagar <b>todo el cliente</b> (también sus equipos futuros).</div>' +
+    '<label class="f">Motivo (lo que dijo el cliente)</label><textarea id="ap-motivo" rows="2" oninput="apagarForm.motivo=this.value">' + esc(apagarForm.motivo) + '</textarea>' +
+    '<label class="f">Respaldo (opcional: correo en PDF o foto)</label><input type="file" accept="application/pdf,image/jpeg,image/png" onchange="apagarForm.archivo=this.files[0]||null">' +
+    '<div id="ap-err"></div><div class="fila" style="gap:8px;margin-top:8px"><button class="btn" onclick="confirmarApagar(this,\'' + esc(c.rut) + '\')">🔕 Apagar</button><button class="btn sec" onclick="apagarForm=null;render()">Cancelar</button></div></div>';
+}
+function leerBase64(file) {
+  return new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1]); l.onerror = () => mal(new Error('No se pudo leer el archivo.')); l.readAsDataURL(file); });
+}
+async function confirmarApagar(btn, rut) {
+  const f = apagarForm, motivo = (f.motivo || '').trim();
+  if (motivo.length < 5) { $('ap-err').innerHTML = '<div class="aviso err">Escribe el motivo.</div>'; return; }
+  btn.disabled = true;
+  try {
+    let archivo = null;
+    if (f.archivo) {
+      if (f.archivo.size > 10 * 1024 * 1024) throw new Error('El respaldo pesa más de 10 MB.');
+      if (/^image\//.test(f.archivo.type)) { const c = await comprimir(f.archivo, 1600); archivo = { nombre: f.archivo.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', base64: c.data.split(',')[1] }; }
+      else archivo = { nombre: f.archivo.name, mime: f.archivo.type, base64: await leerBase64(f.archivo) };
+    }
+    const todo = !f.qrs.length;
+    if (!confirm(todo ? '¿Apagar el recordatorio de TODO este cliente (también sus equipos futuros)?' : '¿Apagar el recordatorio de ' + f.qrs.length + ' equipo(s)?')) { btn.disabled = false; return; }
+    await api('apagarRecordatorio', { rut: rut, qrs: f.qrs, motivo: motivo, archivo: archivo });
+    apagarForm = null; await abrirAgendaSinHistorial();
+  } catch (e) { $('ap-err').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; btn.disabled = false; }
+}
+async function reactivar(btn, rut, qr) {
+  if (!confirm('¿Reactivar el recordatorio? Volverá a aparecer en el correo mensual.')) return;
+  btn.disabled = true;
+  try { await api('reactivarRecordatorio', { rut: rut, qr: qr }); await abrirAgendaSinHistorial(); }
+  catch (e) { avisar(e.message); btn.disabled = false; }
+}
+async function abrirAgendaSinHistorial() {
+  try { AGENDA = await api('agenda', {}, true); agendaErr = ''; } catch (e) { agendaErr = e.message; }
+  render();
 }
 
 // ─── vista: sincronización ────────────────────────────────────
