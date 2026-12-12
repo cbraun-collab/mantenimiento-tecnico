@@ -530,7 +530,7 @@ async function encolarArchivosDe(m, eq, incluirPdf) {
   if (incluirPdf && eq.pdfArch) await encolar({ tipo: 'arch', id: eq.pdfArch, mantId: m.id, eqId: eq.id });
 }
 function payloadMant(m) {
-  return { id: m.id, fecha: m.fecha, plantilla: m.plantilla, obra: m.obra, rutCliente: m.rutCliente, cliente: m.cliente, contactoCliente: m.contactoCliente,
+  return { id: m.id, fecha: m.fecha, plantilla: m.plantilla, obra: m.obra, rutCliente: m.rutCliente, cliente: m.cliente, contactoCliente: m.contactoCliente, correoContacto: m.correoContacto || '',
     ingeniero: m.ingeniero, tecnicos: m.tecnicos, estado: m.estado, periodicidadMeses: m.periodicidadMeses, equipos: m.equipos };
 }
 async function payloadEq(m, eq, cerrado) {
@@ -664,7 +664,7 @@ function abrirMant(id) { ir('mant', { mantId: id, eqId: null }); refrescarInform
 // ─── vista: cabecera (nuevo o editar) ─────────────────────────
 function nuevoMant() {
   if (!CFG) { avisar('Primero inicia sesión con conexión para cargar los checklist.'); return; }
-  editMant = { id: idNuevo('M'), fecha: hoyYmd(), plantilla: '', obra: '', obraNombre: '', rutCliente: '', cliente: '', contactoCliente: '', ingeniero: '',
+  editMant = { id: idNuevo('M'), fecha: hoyYmd(), plantilla: '', obra: '', obraNombre: '', rutCliente: '', cliente: '', contactoCliente: '', correoContacto: '', ingeniero: '',
     tecnicos: correo ? [correo.split('@')[0]] : [], periodicidadMeses: Number((CFG.config || {}).PERIODICIDAD_DEFECTO_MESES) || 12, equipos: [], estado: 'EN_CURSO', eqs: [], nuevo: true };
   ir('nuevo');
 }
@@ -697,7 +697,8 @@ function vCabecera() {
     '<div class="grid2"><div><label class="f">RUT del cliente</label><input value="' + esc(e.rutCliente) + '" placeholder="77118789-7" onchange="editMant.rutCliente=normalizarRut(this.value);this.value=editMant.rutCliente"></div>' +
     '<div><label class="f">Cliente</label><input value="' + esc(e.cliente) + '" onchange="editMant.cliente=this.value.trim()"></div></div>' +
     '<div class="grid2"><div><label class="f">Contacto del cliente (quien recibe y firma)</label><input value="' + esc(e.contactoCliente) + '" onchange="editMant.contactoCliente=this.value.trim()"></div>' +
-    '<div><label class="f">Ingeniero a cargo</label>' + selIngeniero(e) + '</div></div>' +
+    '<div><label class="f">Correo del contacto (podrá ver el informe al leer el QR)</label><input type="email" value="' + esc(e.correoContacto || '') + '" placeholder="mantencion@cliente.cl" onchange="editMant.correoContacto=this.value.trim().toLowerCase();this.value=editMant.correoContacto"></div></div>' +
+    '<div class="grid2"><div><label class="f">Ingeniero a cargo</label>' + selIngeniero(e) + '</div><div></div></div>' +
     '<div class="grid2"><div><label class="f">Técnicos (uno o más)</label>' + selTecnicos(e) + '</div>' +
     '<div><label class="f">Próxima mantención en (meses)</label><input type="number" min="1" max="60" value="' + esc(e.periodicidadMeses) + '" onchange="editMant.periodicidadMeses=Number(this.value)||12"></div></div>' +
     '</div><div class="card"><h3>Equipos de medición usados</h3>' + (equipos || '<div class="nota">No hay equipos de medición cargados en la hoja EQUIPOS_MEDICION.</div>') +
@@ -743,6 +744,7 @@ async function guardarCabecera(btn) {
   if (!/^[0-9A-Z][0-9A-Z-]{4,40}$/.test(e.obra || '')) errs.push('Escribe el código de la obra (ej. 006-002-O26-PS).');
   if (!rutValido(e.rutCliente)) errs.push('RUT del cliente no válido.');
   if (!e.cliente) errs.push('Falta el nombre del cliente.');
+  if (e.correoContacto && !/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(e.correoContacto)) errs.push('El correo del contacto no es válido.');
   if (e.ingeniero && e.ingeniero.split('@')[1] !== 'senercom.cl') errs.push('El ingeniero a cargo debe tener correo @senercom.cl.');
   if (!e.tecnicos.length) errs.push('Indica al menos un técnico.');
   if (errs.length) { $('cab-err').innerHTML = '<div class="aviso err">' + errs.map(esc).join('<br>') + '</div>'; return; }
@@ -1285,7 +1287,7 @@ async function pdfEquipo(m, eq) {
   encabezado();
   titulo('Datos del mantenimiento');
   const eqs = (CFG.equipos || []).filter((q) => (m.equipos || []).indexOf(String(q.EQUIPO_ID)) >= 0);
-  par([['Obra', m.obra], ['Fecha', dma(m.fecha)], ['Cliente', m.cliente], ['RUT', m.rutCliente], ['Contacto', m.contactoCliente], ['Técnicos', m.tecnicos.join(', ')],
+  par([['Obra', m.obra], ['Fecha', dma(m.fecha)], ['Cliente', m.cliente], ['RUT', m.rutCliente], ['Contacto', m.contactoCliente + (m.correoContacto ? ' · ' + m.correoContacto : '')], ['Técnicos', m.tecnicos.join(', ')],
     ['Ingeniero', m.ingeniero], ['Procedimiento', pl.procedimiento ? pl.procedimiento.codigo + ' REV ' + pl.procedimiento.rev : '']]);
   if (eqs.length) {
     doc.setFontSize(8); doc.setTextColor(...gris); salto(5); doc.text('Equipos de medición:', M, y); y += 4;
@@ -1452,7 +1454,39 @@ async function fichaPublica(codigo) {
     (d.ok ? '<div style="font-size:20px;font-weight:700;color:var(--teal)">' + esc(d.tag) + '</div><div class="nota">' + esc(d.nombre) + '</div>' +
       '<table style="margin-top:12px"><tr><td>Última mantención</td><td><b>' + esc(d.ultimaMantencion || '—') + '</b></td></tr><tr><td>Resultado</td><td><b>' + esc(d.resultado || '—') + '</b></td></tr><tr><td>Próxima mantención</td><td><b>' + esc(d.proximaMantencion || '—') + '</b></td></tr></table>'
       : '<div class="aviso amb">' + esc(d.error || 'Tablero no registrado.') + '</div>') +
+    (d.ok ? '<div id="qr-inf" style="margin-top:16px;border-top:1px solid #E5E7EB;padding-top:12px"><b style="color:var(--teal)">Ver informe de mantenimiento</b>' +
+      '<div class="nota">Solo para contactos autorizados del cliente. Te enviaremos un código a tu correo.</div>' +
+      '<input id="qr-correo" type="email" placeholder="tu correo" style="margin-top:8px" autocomplete="email">' +
+      '<button class="btn" style="margin-top:8px" onclick="qrPedir(this,\'' + esc(codigo) + '\')">Enviar código</button><div id="qr-msg"></div></div>' : '') +
     '<div class="nota" style="margin-top:14px">Mantenido por <b>' + esc(c.empresa || 'SENERCOM Ltda.') + '</b><br>' + [c.telefono, c.correo, c.web].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+}
+// Acceso al informe desde el QR: código de un solo uso al correo autorizado (sin sesión Google).
+async function qrPost(datos) {
+  const r = await fetch(BACKEND_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(datos) });
+  if (!r.ok) throw new Error('Error ' + r.status + ' del servidor.');
+  return r.json();
+}
+async function qrPedir(btn, codigo) {
+  const correo = ($('qr-correo').value || '').trim().toLowerCase();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(correo)) { $('qr-msg').innerHTML = '<div class="aviso err">Escribe un correo válido.</div>'; return; }
+  btn.disabled = true; $('qr-msg').innerHTML = '<div class="nota">Enviando…</div>';
+  try {
+    const d = await qrPost({ accion: 'qrCodigo', t: codigo, correo: correo });
+    if (!d.ok) throw new Error(d.error || 'No se pudo enviar el código.');
+    $('qr-msg').innerHTML = '<div class="aviso">' + esc(d.mensaje) + '</div><input id="qr-otp" inputmode="numeric" maxlength="6" placeholder="código de 6 dígitos" style="margin-top:8px">' +
+      '<button class="btn" style="margin-top:8px" onclick="qrVer(this,\'' + esc(codigo) + '\',\'' + esc(correo) + '\')">Ver informe</button><div id="qr-msg2"></div>';
+  } catch (e) { $('qr-msg').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; btn.disabled = false; }
+}
+async function qrVer(btn, codigo, correo) {
+  btn.disabled = true; $('qr-msg2').innerHTML = '<div class="nota">Buscando el informe…</div>';
+  try {
+    const d = await qrPost({ accion: 'qrInforme', t: codigo, correo: correo, otp: ($('qr-otp').value || '').trim() });
+    if (!d.ok) throw new Error(d.error || 'No se pudo abrir el informe.');
+    const bin = atob(d.pdf), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    $('qr-msg2').innerHTML = '<div class="aviso">Informe aprobado' + (d.fecha ? ' el ' + esc(d.fecha) : '') + '.</div><a class="btn" style="margin-top:8px;display:inline-block" href="' + url + '" download="' + esc(d.nombre) + '" target="_blank">📄 Abrir / descargar PDF</a>';
+  } catch (e) { $('qr-msg2').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; btn.disabled = false; }
 }
 
 // ─── protección de datos ──────────────────────────────────────
