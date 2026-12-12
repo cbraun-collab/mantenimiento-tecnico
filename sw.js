@@ -1,6 +1,6 @@
 // PWA-TEC-001 · service worker network-first: siempre intenta la red; la caché es el respaldo sin conexión.
-const CACHE = 'senercom-mant-tec-v1';
-const ARCHIVOS = ['./', './index.html', './manifest.json', './logo-senercom.png', './icon-192.png', './icon-512.png',
+const CACHE = 'senercom-mant-tec-v2';
+const ARCHIVOS = ['./', './index.html', './manual.html', './manifest.json', './logo-senercom.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];
 

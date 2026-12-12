@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FFFFFF">
+<title>Manual de operación · Mantenimiento Técnico (PWA-TEC-001)</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===== Estilo tipo Defontana (línea de diseño SENERCOM) ===== */
+:root{--teal:#003B49;--nar:#CF4520;--dur:#FBC3AE;--dur2:#FDE3D8;--gf:#F3F4F6;--gb:#E5E7EB;--gt:#6B7280;--txt:#1F2937;--verdeb:#DCFCE7;--ambb:#FEF3C7;--rojob:#FEE2E2}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--gf);color:var(--txt);font-family:'Space Grotesk',system-ui,sans-serif;font-size:15px;line-height:1.5}
+.mono{font-family:'JetBrains Mono',monospace}
+a{color:var(--nar)}
+header{background:#fff;border-bottom:1px solid var(--gb);display:flex;align-items:center;gap:12px;padding:10px 16px;position:sticky;top:0;z-index:5}
+header img{height:38px}
+.h-tit{font-weight:700;color:var(--teal);font-size:16px;line-height:1.15}
+.h-sub{color:var(--gt);font-size:12px}
+.h-iso{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--teal);text-align:right}
+.wrap{max-width:980px;margin:0 auto;padding:16px;display:flex;gap:20px;align-items:flex-start}
+nav.indice{position:sticky;top:76px;width:230px;flex-shrink:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:10px 0}
+nav.indice a{display:block;padding:7px 16px;color:var(--gt);text-decoration:none;font-size:13px;border-left:3px solid transparent}
+nav.indice a:hover{background:var(--dur2);color:var(--nar);border-left-color:var(--nar)}
+main{flex:1;min-width:0}
+.banda{background:linear-gradient(90deg,var(--dur2),var(--dur));border-radius:14px;padding:18px 22px;color:var(--teal);margin-bottom:14px}
+.banda h1{margin:0;font-size:21px}.banda h1 b{color:var(--nar)}
+.banda p{margin:4px 0 0;font-size:13px;color:#7c2d12}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px 18px;margin-bottom:14px;scroll-margin-top:80px}
+.card h2{margin:0 0 8px;color:var(--teal);font-size:17px;display:flex;align-items:center;gap:8px}
+.card h2 .n{background:var(--nar);color:#fff;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.card h3{color:var(--teal);font-size:14.5px;margin:14px 0 4px}
+ol,ul{padding-left:20px;margin:6px 0}li{margin:3px 0}
+.tip,.ojo,.ok{border-radius:10px;padding:9px 12px;font-size:13.5px;margin:10px 0}
+.tip{background:var(--dur2);color:#7c2d12}.ojo{background:var(--rojob);color:#991b1b}.ok{background:var(--verdeb);color:#166534}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th{background:var(--dur);color:var(--teal);text-align:left;padding:6px 8px}
+td{border-bottom:1px solid var(--gb);padding:6px 8px;vertical-align:top}
+.chip{display:inline-block;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:600}
+.V{background:var(--verdeb);color:#15803D}.A{background:var(--ambb);color:#B45309}.R{background:var(--rojob);color:#B91C1C}
+.btn{display:inline-block;background:var(--nar);color:#fff;border-radius:20px;padding:8px 18px;text-decoration:none;font-weight:600;font-size:14px}
+footer{max-width:980px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:var(--gt);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+@media(max-width:760px){.wrap{display:block}nav.indice{display:none}.h-iso{font-size:9px}}
+@media print{header,nav.indice{position:static}nav.indice{display:none}.card{box-shadow:none;border:1px solid var(--gb);break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-senercom.png" alt="SENERCOM">
+  <div><div class="h-tit">Manual de operación</div><div class="h-sub">Mantenimiento Técnico · SENERCOM Ltda.</div></div>
+  <div class="h-iso">PWA-TEC-001 REV 0<br>12-12-2026</div>
+</header>
+<div class="wrap">
+<nav class="indice">
+  <a href="#que-es">1. Qué es</a><a href="#antes">2. Antes de empezar</a><a href="#nuevo">3. Nuevo mantenimiento</a>
+  <a href="#equipos">4. Equipos</a><a href="#seguridad">5. Seguridad</a><a href="#identificacion">6. Identificación</a>
+  <a href="#checklist">7. Checklist</a><a href="#cierre">8. Cierre y firmas</a><a href="#termo">9. Termografía</a>
+  <a href="#sync">10. Sin señal</a><a href="#qr">11. Etiqueta QR</a><a href="#informe">12. Informe FOR-TEC-038</a>
+  <a href="#hallazgos">13. Seguimiento de hallazgos</a><a href="#admin">14. Administración</a><a href="#problemas">15. Problemas frecuentes</a>
+</nav>
+<main>
+<div class="banda"><h1>Mantenimiento <b>Técnico</b></h1><p>Cómo registrar un mantenimiento en terreno, de la seguridad previa al informe consolidado.</p></div>
+
+<section class="card" id="que-es"><h2><span class="n">1</span>Qué es</h2>
+<p>Aplicación para hacer en terreno los checklist de mantenimiento de SENERCOM, siempre junto a su procedimiento ISO. Registra mediciones, fotos, hallazgos con su norma, firmas del técnico y del cliente, y arma el PDF de cada equipo y el informe consolidado de la obra.</p>
+<table><tr><th>Checklist</th><th>Qué se revisa</th><th>Procedimiento</th></tr>
+<tr><td class="mono">FOR-TEC-002</td><td>Tableros eléctricos</td><td class="mono">PRO-TEC-002</td></tr>
+<tr><td class="mono">FOR-TEC-001</td><td>Instalaciones eléctricas (por área)</td><td class="mono">PRO-TEC-001</td></tr>
+<tr><td class="mono">FOR-TEC-003</td><td>Grupo generador</td><td class="mono">PRO-TEC-003</td></tr>
+<tr><td class="mono">FOR-TEC-005</td><td>Detección de incendios (central y dispositivos)</td><td class="mono">PRO-TEC-005</td></tr>
+<tr><td class="mono">FOR-TEC-006</td><td>CCTV</td><td class="mono">PRO-TEC-006</td></tr>
+<tr><td class="mono">FOR-TEC-008</td><td>Salas eléctricas</td><td class="mono">PRO-TEC-001</td></tr>
+<tr><td class="mono">FOR-TEC-014</td><td>Malla de tierra (SPT)</td><td class="mono">PRO-TEC-019</td></tr></table>
+<p>Dirección: <a href="https://cbraun-collab.github.io/mantenimiento-tecnico/">cbraun-collab.github.io/mantenimiento-tecnico</a></p>
+</section>
+
+<section class="card" id="antes"><h2><span class="n">2</span>Antes de empezar</h2>
+<ol><li><b>Cuenta:</b> solo se entra con una cuenta <b>@senercom.cl</b> («Iniciar sesión con Google»).</li>
+<li><b>Instalar en el celular:</b> en Chrome, menú ⋮ → «Agregar a la pantalla principal». Queda como una app.</li>
+<li><b>Primera vez con señal:</b> al iniciar sesión la app descarga los checklist. Después se puede trabajar sin señal.</li>
+<li><b>Protección de datos:</b> la primera vez se acepta el aviso de la Ley 19.628 / 21.719.</li></ol>
+<div class="tip">Antes de salir a terreno, abre la app con señal: así quedan al día los checklist, límites y el historial del cliente.</div>
+</section>
+
+<section class="card" id="nuevo"><h2><span class="n">3</span>Nuevo mantenimiento</h2>
+<ol><li>Menú <b>＋ Nuevo</b> (o desde el portal, el link del tipo de mantenimiento, que ya trae el checklist elegido).</li>
+<li>Elige el <b>checklist</b>: aparece su procedimiento con el link y los procedimientos de apoyo. Léelo antes de empezar.</li>
+<li>Escribe el <b>código de la obra</b> (código de presupuesto, ej. <span class="mono">006-002-O26-PS</span>) y presiona «Verificar»: la app busca la carpeta de la obra en Drive.</li>
+<li>Completa RUT y nombre del cliente, contacto, ingeniero a cargo (correo @senercom.cl), técnicos y periodicidad (meses hasta la próxima mantención).</li>
+<li>Marca los <b>equipos de medición</b> usados. Si la calibración está vencida aparece en rojo.</li></ol>
+<p>Los archivos quedan en la obra: <span class="mono">02 - EJECUCIÓN PROYECTO / 19 - ASBUILT / MANTENIMIENTO &lt;TIPO&gt; &lt;fecha&gt;</span>.</p>
+</section>
+
+<section class="card" id="equipos"><h2><span class="n">4</span>Equipos (tableros, centrales, áreas…)</h2>
+<ul><li><b>＋ Agregar</b> crea un equipo nuevo.</li>
+<li>Con el RUT, «Cargar historial del cliente» muestra los equipos de la vez anterior: tócalos para precargar sus datos y comparar mediciones.</li>
+<li>Cada equipo avanza por pasos: <b>Seguridad → Identificación → Checklist → Cierre</b> (y Termografía en tableros).</li></ul>
+</section>
+
+<section class="card" id="seguridad"><h2><span class="n">5</span>Paso previo de seguridad</h2>
+<p>Charla diaria, ATS/PETS, corte coordinado, ausencia de tensión, bloqueo LOTO (PRO-TEC-012), EPP para arco eléctrico y acompañante.</p>
+<div class="ojo">Mientras la seguridad no esté completa, el checklist queda bloqueado. Un «NO» en un punto crítico detiene el trabajo.</div>
+</section>
+
+<section class="card" id="identificacion"><h2><span class="n">6</span>Identificación</h2>
+<ul><li>TAG o nombre, tipo, ubicación y GPS (botón 📍).</li>
+<li>En tableros: tensión, fases, protección general (A, polos, curva, marca y modelo, kA) y n° de circuitos.</li>
+<li><b>Foto general</b> siempre; en tableros además <b>cerrado</b>, <b>abierto antes</b> y <b>abierto después</b> de limpiar.</li></ul>
+</section>
+
+<section class="card" id="checklist"><h2><span class="n">7</span>Checklist</h2>
+<ul><li><b>SÍ / NO / N/A</b>: todas las preguntas están en positivo; <b>«NO» es un hallazgo</b> y pide foto.</li>
+<li><b>Mediciones</b>: el semáforo compara con los límites de la planilla: <span class="chip V">bien</span> <span class="chip A">revisar</span> <span class="chip R">fuera de rango</span>. Una medición en rojo también es hallazgo. Al lado aparece la medición de la vez anterior.</li>
+<li><b>Diferenciales</b>: una fila por circuito (IΔn, tiempo, ½ IΔn, dispara). Si falla, queda como hallazgo.</li>
+<li><b>Dispositivos</b> (incendio, CCTV): uno a uno; «MAL» es hallazgo.</li>
+<li><b>Malla de tierra</b>: muestras de caída de potencial con curva y línea del 62 %.</li></ul>
+</section>
+
+<section class="card" id="cierre"><h2><span class="n">8</span>Cierre y firmas</h2>
+<ol><li>Responde los ítems de cierre y toma la foto final.</li>
+<li>Revisa la lista de <b>hallazgos</b>: cada uno muestra su norma, criticidad y recomendación, y necesita su foto.</li>
+<li>Anota horas y materiales usados.</li>
+<li><b>Firma del técnico</b> y <b>firma del cliente</b> en pantalla.</li>
+<li>«Cerrar»: la app arma el PDF del equipo y lo deja en la cola para subir.</li></ol>
+<div class="tip">Un hallazgo de criticidad <b>alta</b> manda un correo al ingeniero a cargo el mismo día, al subir el cierre.</div>
+</section>
+
+<section class="card" id="termo"><h2><span class="n">9</span>Termografía (tableros)</h2>
+<p>Con señal, normalmente desde el PC: por cada punto, ubicación, T° máxima y T° de referencia, más las imágenes IR y visible. La severidad se calcula por ΔT (NETA MTS): <span class="chip V">normal &lt;1</span> <span class="chip A">posible 1–3 / probable 4–15</span> <span class="chip R">reparar ya &gt;15 °C</span>.</p>
+</section>
+
+<section class="card" id="sync"><h2><span class="n">10</span>Trabajo sin señal y sincronización</h2>
+<ul><li>Todo se guarda en el teléfono. Arriba a la derecha: <b>● Todo subido</b> o <b>● N por subir</b>.</li>
+<li>Al volver la señal, la app sube sola y en orden: cabecera, checklist, fotos y firmas, cierre y PDF.</li>
+<li>Si el servidor rechaza algo, la cola se detiene y muestra el error. Corrige y presiona <b>«Subir ahora»</b> en Sincronización.</li></ul>
+<div class="ojo">No borres los datos del navegador ni desinstales la app con cosas pendientes por subir.</div>
+</section>
+
+<section class="card" id="qr"><h2><span class="n">11</span>Etiqueta QR</h2>
+<p>Cada equipo recibe un código (<span class="mono">TB-000001…</span>). En el equipo, «Etiqueta QR» imprime la etiqueta de 10×6 o 7×3 cm con el logo y contacto de SENERCOM. Al escanearla se ve una ficha pública sin datos sensibles: TAG, última mantención, resultado y próxima mantención.</p>
+</section>
+
+<section class="card" id="informe"><h2><span class="n">12</span>Informe consolidado FOR-TEC-038</h2>
+<ol><li>Con todos los equipos cerrados y todo subido, en la pantalla del mantenimiento aparece <b>«Informe consolidado»</b>.</li>
+<li>Marca o desmarca <b>«Incluir valorización referencial»</b>. Decide el ingeniero: los valores son referenciales (hoja PRECIOS) y no son una oferta.</li>
+<li><b>📄 Generar informe</b>: en un minuto queda un <b>Google Doc editable</b> y un PDF borrador en <span class="mono">03 - INFORME CONSOLIDADO</span>.</li>
+<li>El ingeniero revisa y completa el Doc (sobre todo «Conclusiones»). Luego lo aprueba Carlos.</li></ol>
+<p>Contenido: antecedentes y equipos de medición, resumen por equipo, hallazgos con referencia normativa y recomendación, detalle por equipo con fotos y mediciones, termografía, trabajos recomendados (con o sin valores), conclusiones y firmas.</p>
+</section>
+
+<section class="card" id="hallazgos"><h2><span class="n">13</span>Seguimiento de hallazgos</h2>
+<p>En el mantenimiento, «Hallazgos abiertos del cliente» lista lo pendiente. Cambia el estado: <b>Pendiente → Cotizado</b> (con el código de presupuesto) <b>→ Ejecutado / Rechazado</b>. En la siguiente mantención aparece lo que sigue abierto.</p>
+</section>
+
+<section class="card" id="admin"><h2><span class="n">14</span>Administración (planilla de registro)</h2>
+<p>Planilla «REGISTRO MANTENIMIENTO TÉCNICO (PWA-TEC-001)» en <span class="mono">01 Datos / Mantenimiento técnico</span>. Las pestañas naranjas se editan a mano sin tocar código:</p>
+<table><tr><th>Hoja</th><th>Para qué</th></tr>
+<tr><td>ITEMS</td><td>Preguntas de cada checklist (orden, tipo, límite, frecuencia).</td></tr>
+<tr><td>LIMITES</td><td>Rangos verde / amarillo / rojo de las mediciones, con su fuente.</td></tr>
+<tr><td>NORMA</td><td>Por ítem: referencia normativa, criticidad, si es valorizable y recomendación.</td></tr>
+<tr><td>PRECIOS</td><td>Valores referenciales netos para la valorización del informe. Actualizar fecha al cambiar.</td></tr>
+<tr><td>CONFIG</td><td>Datos de la empresa para la etiqueta, periodicidad por defecto, copia del aviso crítico.</td></tr>
+<tr><td>EQUIPOS_MEDICION</td><td>Instrumentos con n° de serie y calibración vigente.</td></tr></table>
+<p>Los procedimientos (link y revisión) se leen del listado maestro FOR-SGC-005 con <span class="mono">actualizarProcedimientos()</span>.</p>
+</section>
+
+<section class="card" id="problemas"><h2><span class="n">15</span>Problemas frecuentes</h2>
+<table><tr><th>Mensaje</th><th>Qué hacer</th></tr>
+<tr><td>«Solo se puede usar con una cuenta @senercom.cl»</td><td>Cierra sesión y entra con la cuenta de la empresa.</td></tr>
+<tr><td>«La sesión de Google venció»</td><td>Vuelve a iniciar sesión; lo pendiente sigue guardado.</td></tr>
+<tr><td>«No se encontró la carpeta de la obra»</td><td>Revisa el código de presupuesto; la obra debe existir en 1.- OBRAS.</td></tr>
+<tr><td>«Para cerrar, cada hallazgo necesita su foto»</td><td>Toma la foto del hallazgo indicado y cierra de nuevo.</td></tr>
+<tr><td>El checklist está bloqueado</td><td>Completa el paso de seguridad.</td></tr>
+<tr><td>«N por subir» no baja</td><td>Revisa la señal; en Sincronización mira el error y presiona «Subir ahora».</td></tr></table>
+<p>Soporte: <a href="mailto:contacto@senercom.cl">contacto@senercom.cl</a></p>
+</section>
+<p style="text-align:center"><a class="btn" href="./">Abrir la aplicación</a></p>
+</main>
+</div>
+<footer><span>Constructora e Ingeniería Senercom Ltda.</span><span class="mono">PWA-TEC-001 REV 0 · Manual de operación</span></footer>
+</body>
+</html>

@@ -165,6 +165,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <button data-v="nuevo" onclick="nuevoMant()">＋ Nuevo</button>
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
+    <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
   </nav>
   <main id="main"></main>
 </div>
@@ -178,7 +179,8 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <div id="gate-msg"></div>
     <button class="btn ancho" id="btn-login" onclick="iniciarSesion()">Iniciar sesión con Google</button>
     <button class="btn sec ancho" id="btn-offline" style="margin-top:10px;display:none" onclick="trabajarSinConexion()">Trabajar sin conexión</button>
-    <div class="h-iso" style="margin-top:16px;text-align:center" id="gate-iso"></div>
+    <div style="margin-top:12px;text-align:center"><a href="manual.html" target="_blank" rel="noopener">📘 Manual de operación</a></div>
+    <div class="h-iso" style="margin-top:12px;text-align:center" id="gate-iso"></div>
   </div>
 </div>
 <div class="cargando" id="cargando"><div id="cargando-txt">Cargando…</div></div>
@@ -772,9 +774,39 @@ function vMant() {
     (abiertos.length ? '<div class="card"><h3>Hallazgos abiertos del cliente<span class="der">' + abiertos.length + '</span></h3>' + abiertos.map((h) =>
       '<div class="lista-item" style="cursor:default"><span class="chip ' + esc(h.CRITICIDAD) + '">' + esc(h.CRITICIDAD) + '</span><div><div style="font-size:13px">' + esc(sinApos(h.DESCRIPCION)) + '</div><div class="s">' + esc(h.CODIGO_QR) + ' · ' + esc(sinApos(h.FECHA)) +
       ' · ' + esc(h.ESTADO) + (h.PRESUPUESTO ? ' ' + esc(h.PRESUPUESTO) : '') + '</div></div><div class="d"><select style="font-size:12px;padding:5px" onchange="estadoHallazgo(\'' + esc(h.ID_HALLAZGO) + '\',this)"><option value="">Cambiar…</option><option>COTIZADO</option><option>EJECUTADO</option><option>RECHAZADO</option></select></div></div>').join('') + '</div>' : '') +
+    (m.eqs.length && cerrados === m.eqs.length ? cardInforme(m) : '') +
     '<div class="fila">' + (!m.historial ? '<button class="btn sec chico" onclick="cargarHistorial()">Cargar historial del cliente</button>' : '<span class="nota">Historial del ' + esc(m.historial.fecha) + ' <button class="lnk" onclick="cargarHistorial()">actualizar</button></span>') +
     (m.estado !== 'CERRADO' && m.eqs.length && cerrados === m.eqs.length ? '<button class="btn" onclick="cerrarMant()">Cerrar mantenimiento</button>' : '') +
     (m.estado === 'CERRADO' && !COLA.some((q) => q.mantId === m.id) ? '<button class="btn sec chico" onclick="quitarMant()">Quitar del teléfono</button>' : '') + '</div>';
+}
+// ─── informe consolidado FOR-TEC-038 (se arma en el servidor como Google Doc editable) ───
+function cardInforme(m) {
+  const infs = m.informes || [];
+  const pend = COLA.some((q) => q.mantId === m.id);
+  return '<div class="card"><h3>Informe consolidado <span class="mono" style="font-size:12px;color:var(--gt)">FOR-TEC-038</span></h3>' +
+    '<div class="nota">Se arma un Google Doc editable en la carpeta «03 - INFORME CONSOLIDADO» de la obra, con todos los equipos, hallazgos con foto y su norma. ' +
+    'El ingeniero lo revisa y corrige; luego lo aprueba Carlos.</div>' +
+    '<label class="fila" style="margin:10px 0;font-size:13.5px"><input type="checkbox" id="inf-valores" checked> <span>Incluir <b>valorización referencial</b> de los trabajos recomendados (el ingeniero decide; se puede quitar después en el Doc)</span></label>' +
+    (pend ? '<div class="aviso amb">Primero sube todo lo pendiente de este mantenimiento (Sincronización).</div>' :
+      '<button class="btn" id="btn-informe" onclick="generarInforme(this)">📄 Generar informe</button>') +
+    (infs.length ? '<div style="margin-top:12px">' + infs.map((i) => '<div class="lista-item" style="cursor:default"><div><div class="t">' + esc(i.fecha) + (i.conValores ? ' · con valores' : ' · sin valores') + '</div>' +
+      '<div class="s">' + i.equipos + ' equipo(s) · ' + i.hallazgos + ' hallazgo(s)' + (i.conValores ? ' · total ref. ' + clp(i.total) : '') + '</div></div>' +
+      '<div class="d"><a href="' + esc(i.docUrl) + '" target="_blank" rel="noopener">Doc ↗</a><br><a href="' + esc(i.pdfUrl) + '" target="_blank" rel="noopener">PDF ↗</a></div></div>').join('') + '</div>' : '') +
+    '</div>';
+}
+function clp(n) { return '$' + Math.round(Number(n) || 0).toLocaleString('es-CL'); }
+async function generarInforme(btn) {
+  const m = mantActual();
+  if (!window.__MOCK__ && !navigator.onLine) { avisar('Necesitas conexión para generar el informe.'); return; }
+  const conValores = !!($('inf-valores') && $('inf-valores').checked);
+  btn.disabled = true; cargando(true, 'Armando el informe… (puede tardar un minuto)');
+  try {
+    const d = await api('generarInforme', { mantId: m.id, conValores: conValores });
+    (m.informes = m.informes || []).unshift({ fecha: new Date().toLocaleString('es-CL'), docUrl: d.docUrl, pdfUrl: d.pdfUrl, conValores: conValores, total: d.total, equipos: d.equipos, hallazgos: d.hallazgos });
+    await guardar(m, true); render();
+    avisar('Informe listo. Quedó en la carpeta 03 - INFORME CONSOLIDADO de la obra.');
+  } catch (e) { avisar(e.sinSesion ? 'Inicia sesión con Google para generar el informe.' : 'No se pudo generar el informe: ' + e.message); btn.disabled = false; }
+  finally { cargando(false); }
 }
 async function estadoHallazgo(id, sel) {
   const estado = sel.value; if (!estado) return;
