@@ -286,6 +286,7 @@ const dbDel = (s, k) => tx(s, 'readwrite', (st) => st.delete(k));
 const dbAll = (s) => tx(s, 'readonly', (st) => st.getAll());
 
 // ─── estado ───────────────────────────────────────────────────
+let OBRAS = [];           // obras vigentes del flujo FOR-COM-013 (solo lectura; desplegable de obra)
 let CLIENTES = [];        // clientes de FLUJO - DATOS APP + mantenimientos (solo lectura; desplegable del formulario)
 let CFG = null;            // configuración del backend (plantillas, ítems, límites, norma, precios, equipos)
 let MANTS = [];            // mantenimientos guardados en este teléfono
@@ -367,6 +368,28 @@ async function cargarConfig() {
 async function cargarClientes() {
   try { const d = await api('clientes', {}, true); CLIENTES = d.clientes || []; await dbPut('kv', CLIENTES, 'clientes'); if (vista === 'nuevo' || vista === 'cabecera') render(); }
   catch (e) { /* sin conexión: se usa la copia local */ }
+  try { const d = await api('obras', {}, true); OBRAS = d.obras || []; await dbPut('kv', OBRAS, 'obras'); if (vista === 'nuevo' || vista === 'cabecera') render(); }
+  catch (e) { /* sin conexión: se usa la copia local */ }
+}
+// Obras: el desplegable muestra «código · nombre · cliente»; se guarda solo el código.
+function etiquetaObra(o) { return o.codigo + ' · ' + o.nombre + (o.cliente ? ' · ' + o.cliente : ''); }
+function obraPorCodigo(c) { return OBRAS.find((o) => o.codigo === c) || null; }
+function clienteDeObra(o) {
+  if (!o) return null;
+  const n = Number(o.clienteCodigo);
+  return (o.clienteCodigo && CLIENTES.find((c) => c.codigo && Number(c.codigo) === n && c.f)) || clientePorNombre(o.cliente);
+}
+// Al elegir la obra se llena el cliente con sus datos de FLUJO - DATOS APP (todo sigue editable).
+function elegirObra(v) {
+  const cod = normalizarCodigo(String(v || '').split(' · ')[0]);
+  editMant.obra = cod; editMant.obraNombre = '';
+  const o = obraPorCodigo(cod);
+  if (o) {
+    const c = clienteDeObra(o);
+    if (c) { elegirCliente(etiquetaCliente(c)); return; }
+    if (o.cliente && sinTilde(o.cliente) !== sinTilde(editMant.cliente)) { editMant.cliente = o.cliente; editMant.rutCliente = ''; editMant.contactoCliente = ''; editMant.correoContacto = ''; }
+  }
+  render();
 }
 const sinTilde = (t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function clientePorRut(rut) { const k = String(rut || '').replace(/[^0-9K]/gi, '').toUpperCase(); return k ? CLIENTES.find((c) => c.rut && c.rut.replace(/[^0-9K]/gi, '').toUpperCase() === k) : null; }
@@ -747,8 +770,9 @@ function vCabecera() {
   return '<div class="card"><h3>' + (e.nuevo ? 'Nuevo mantenimiento' : 'Datos del mantenimiento') + '</h3>' +
     '<label class="f">Checklist (formulario ISO)</label><select ' + (e.nuevo ? '' : 'disabled') + ' onchange="editMant.plantilla=this.value;render()"><option value="">Elegir…</option>' + opts + '</select>' +
     (pl ? '<div style="margin-top:10px">' + procHtml(pl) + '</div>' : '') +
-    '<div class="grid2"><div><label class="f">Código de la obra (presupuesto)</label><div class="fila" style="flex-wrap:nowrap"><input class="mono" value="' + esc(e.obra) + '" placeholder="006-002-O26-PS" onchange="editMant.obra=normalizarCodigo(this.value);this.value=editMant.obra;editMant.obraNombre=\'\'">' +
-    '<button class="btn sec chico" onclick="verificarObra(this)">Verificar</button></div>' + (e.obraNombre ? '<div class="nota" style="color:var(--verde)">✔ ' + esc(e.obraNombre) + '</div>' : '') + '</div>' +
+    '<div class="grid2"><div><label class="f">Obra ' + (OBRAS.length ? '(escribe código, nombre o cliente)' : '(código de presupuesto)') + '</label><div class="fila" style="flex-wrap:nowrap"><input class="mono" list="dlObras" value="' + esc(e.obra) + '" placeholder="' + (OBRAS.length ? 'Buscar obra vigente…' : '006-002-O26-PS') + '" onchange="elegirObra(this.value)">' +
+    '<datalist id="dlObras">' + OBRAS.map((o) => '<option value="' + esc(etiquetaObra(o)) + '">').join('') + '</datalist>' +
+    '<button class="btn sec chico" onclick="verificarObra(this)">Verificar</button></div>' + (e.obraNombre ? '<div class="nota" style="color:var(--verde)">✔ ' + esc(e.obraNombre) + '</div>' : (obraPorCodigo(e.obra) ? '<div class="nota">' + esc(obraPorCodigo(e.obra).nombre) + ' · ' + esc(obraPorCodigo(e.obra).estado) + '</div>' : '')) + '</div>' +
     '<div><label class="f">Fecha</label><input type="date" value="' + esc(e.fecha) + '" onchange="editMant.fecha=this.value"></div></div>' +
     '<div class="grid2"><div><label class="f">Cliente ' + (CLIENTES.length ? '(escribe para buscar)' : '') + '</label><input list="dlClientes" value="' + esc(e.cliente) + '" placeholder="Nombre o RUT" onchange="elegirCliente(this.value)">' +
     '<datalist id="dlClientes">' + CLIENTES.map((c) => '<option value="' + esc(etiquetaCliente(c)) + '">').join('') + '</datalist></div>' +
@@ -1700,6 +1724,7 @@ async function iniciar() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   CFG = await dbGet('kv', 'config'); if (CFG) indexar();
   CLIENTES = (await dbGet('kv', 'clientes')) || [];
+  OBRAS = (await dbGet('kv', 'obras')) || [];
   MANTS = await dbAll('mants'); await refrescarCola();
   correo = localStorage.getItem('mt_correo') || '';
   try { const s = JSON.parse(sessionStorage.getItem('mt_tok') || 'null'); if (s && s.v > Date.now()) { token = s.t; tokenVence = s.v; } } catch (e) {}
