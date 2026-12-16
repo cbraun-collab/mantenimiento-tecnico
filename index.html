@@ -286,6 +286,7 @@ const dbDel = (s, k) => tx(s, 'readwrite', (st) => st.delete(k));
 const dbAll = (s) => tx(s, 'readonly', (st) => st.getAll());
 
 // ─── estado ───────────────────────────────────────────────────
+let CLIENTES = [];        // clientes de FLUJO - DATOS APP + mantenimientos (solo lectura; desplegable del formulario)
 let CFG = null;            // configuración del backend (plantillas, ítems, límites, norma, precios, equipos)
 let MANTS = [];            // mantenimientos guardados en este teléfono
 let COLA = [];             // envíos pendientes
@@ -360,6 +361,53 @@ async function cargarConfig() {
     d.guardado = new Date().toLocaleString('es-CL');
     CFG = d; indexar(); await dbPut('kv', d, 'config');
   } finally { cargando(false); }
+  cargarClientes();
+}
+// Lista de clientes (no bloquea: si falla, queda la última guardada en el teléfono y los campos se escriben a mano).
+async function cargarClientes() {
+  try { const d = await api('clientes', {}, true); CLIENTES = d.clientes || []; await dbPut('kv', CLIENTES, 'clientes'); if (vista === 'nuevo' || vista === 'cabecera') render(); }
+  catch (e) { /* sin conexión: se usa la copia local */ }
+}
+const sinTilde = (t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function clientePorRut(rut) { const k = String(rut || '').replace(/[^0-9K]/gi, '').toUpperCase(); return k ? CLIENTES.find((c) => c.rut && c.rut.replace(/[^0-9K]/gi, '').toUpperCase() === k) : null; }
+function clientePorNombre(n) { const k = sinTilde(n).replace(/[^A-Z0-9]/g, ''); return k ? CLIENTES.find((c) => sinTilde(c.nombre).replace(/[^A-Z0-9]/g, '') === k) : null; }
+function etiquetaCliente(c) { return c.nombre + (c.rut ? ' · ' + c.rut : ''); }
+// Al elegir del desplegable se llenan RUT y cliente; todo sigue editable.
+function elegirCliente(v) {
+  v = String(v || '').trim();
+  const c = CLIENTES.find((x) => etiquetaCliente(x) === v) || clientePorNombre(v);
+  if (c) { const otro = clientePorRut(editMant.rutCliente);
+    if (otro && otro !== c) { editMant.contactoCliente = ''; editMant.correoContacto = ''; }   // cambió de cliente
+    editMant.cliente = c.nombre;
+    if (c.rut) editMant.rutCliente = c.rut; else if (otro && otro !== c) editMant.rutCliente = '';
+    if (c.contactos.length === 1 && !editMant.contactoCliente) { editMant.contactoCliente = c.contactos[0].nombre; editMant.correoContacto = c.contactos[0].correo; } }
+  else editMant.cliente = v;
+  render();
+}
+function cambiarRut(v) {
+  editMant.rutCliente = normalizarRut(v);
+  const c = clientePorRut(editMant.rutCliente);
+  if (c && !editMant.cliente) editMant.cliente = c.nombre;
+  render();
+}
+function elegirContacto(i) {
+  const c = clienteDelForm(); const x = c && c.contactos[Number(i)];
+  if (x) { editMant.contactoCliente = x.nombre; editMant.correoContacto = x.correo || ''; }
+  render();
+}
+function clienteDelForm() { return clientePorNombre(editMant.cliente) || clientePorRut(editMant.rutCliente); }
+// Aviso de qué datos no están en la base de la empresa (FLUJO - DATOS APP): al subir se avisa a Claudia y Carlos.
+function avisoFlujo(e) {
+  if (!CLIENTES.length || !(e.cliente || e.rutCliente)) return '';
+  const c = clienteDelForm(), msj = [];
+  if (!c || !c.f) msj.push('El cliente no está en la base de clientes de la empresa (FLUJO).');
+  else {
+    if (e.rutCliente && !c.rut) msj.push('El cliente está en FLUJO sin RUT: se informará el RUT ' + esc(e.rutCliente) + '.');
+    else if (e.rutCliente && c.rut && c.rut !== e.rutCliente) msj.push('El RUT no coincide con el de FLUJO (' + esc(c.rut) + ').');
+    const correoC = String(e.correoContacto || '').toLowerCase();
+    if (correoC && !/@senercom\.cl$/.test(correoC) && !c.contactos.some((x) => x.f && x.correo === correoC)) msj.push('El contacto ' + esc(e.contactoCliente || correoC) + ' no está en FLUJO para este cliente.');
+  }
+  return msj.length ? '<div class="aviso amb" style="margin-top:8px">' + msj.join('<br>') + '<br><span style="font-size:12px">Al subir el mantenimiento se avisa a Administración para registrarlo en la base de la empresa.</span></div>' : '';
 }
 function indexar() {
   (CFG.plantillas || []).forEach((p) => { p.rev = sinApos(p.rev); [p.procedimiento].concat(p.apoyo || []).forEach((x) => { if (x) x.rev = sinApos(x.rev); }); });
@@ -702,10 +750,15 @@ function vCabecera() {
     '<div class="grid2"><div><label class="f">Código de la obra (presupuesto)</label><div class="fila" style="flex-wrap:nowrap"><input class="mono" value="' + esc(e.obra) + '" placeholder="006-002-O26-PS" onchange="editMant.obra=normalizarCodigo(this.value);this.value=editMant.obra;editMant.obraNombre=\'\'">' +
     '<button class="btn sec chico" onclick="verificarObra(this)">Verificar</button></div>' + (e.obraNombre ? '<div class="nota" style="color:var(--verde)">✔ ' + esc(e.obraNombre) + '</div>' : '') + '</div>' +
     '<div><label class="f">Fecha</label><input type="date" value="' + esc(e.fecha) + '" onchange="editMant.fecha=this.value"></div></div>' +
-    '<div class="grid2"><div><label class="f">RUT del cliente</label><input value="' + esc(e.rutCliente) + '" placeholder="77118789-7" onchange="editMant.rutCliente=normalizarRut(this.value);this.value=editMant.rutCliente"></div>' +
-    '<div><label class="f">Cliente</label><input value="' + esc(e.cliente) + '" onchange="editMant.cliente=this.value.trim()"></div></div>' +
+    '<div class="grid2"><div><label class="f">Cliente ' + (CLIENTES.length ? '(escribe para buscar)' : '') + '</label><input list="dlClientes" value="' + esc(e.cliente) + '" placeholder="Nombre o RUT" onchange="elegirCliente(this.value)">' +
+    '<datalist id="dlClientes">' + CLIENTES.map((c) => '<option value="' + esc(etiquetaCliente(c)) + '">').join('') + '</datalist></div>' +
+    '<div><label class="f">RUT del cliente</label><input value="' + esc(e.rutCliente) + '" placeholder="77118789-7" onchange="cambiarRut(this.value)"></div></div>' +
+    (() => { const c = clienteDelForm(); if (!c || !c.contactos.length) return '';
+      const i = c.contactos.findIndex((x) => (e.correoContacto && x.correo === String(e.correoContacto).toLowerCase()) || (!e.correoContacto && x.nombre === e.contactoCliente));
+      return '<label class="f">Contactos de ' + esc(c.nombre) + ' en la base de la empresa</label><select onchange="elegirContacto(this.value)"><option value="">' + (i < 0 ? 'Elegir contacto… (o escribirlo abajo)' : 'Otro contacto (escribirlo abajo)') + '</option>' +
+        c.contactos.map((x, j) => '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + esc(x.nombre || x.correo) + (x.cargo ? ' · ' + esc(x.cargo) : '') + (x.correo ? ' · ' + esc(x.correo) : '') + '</option>').join('') + '</select>'; })() +
     '<div class="grid2"><div><label class="f">Contacto del cliente (quien recibe y firma)</label><input value="' + esc(e.contactoCliente) + '" onchange="editMant.contactoCliente=this.value.trim()"></div>' +
-    '<div><label class="f">Correo del contacto (podrá ver el informe al leer el QR)</label><input type="email" value="' + esc(e.correoContacto || '') + '" placeholder="mantencion@cliente.cl" onchange="editMant.correoContacto=this.value.trim().toLowerCase();this.value=editMant.correoContacto"></div></div>' +
+    '<div><label class="f">Correo del contacto (podrá ver el informe al leer el QR)</label><input type="email" value="' + esc(e.correoContacto || '') + '" placeholder="mantencion@cliente.cl" onchange="editMant.correoContacto=this.value.trim().toLowerCase();render()"></div></div>' + avisoFlujo(e) +
     '<div class="grid2"><div><label class="f">Ingeniero a cargo</label>' + selIngeniero(e) + '</div><div></div></div>' +
     '<div class="grid2"><div><label class="f">Técnicos (uno o más)</label>' + selTecnicos(e) + '</div>' +
     '<div><label class="f">Próxima mantención en (meses)</label><input type="number" min="1" max="60" value="' + esc(e.periodicidadMeses) + '" onchange="editMant.periodicidadMeses=Number(this.value)||12"></div></div>' +
@@ -1646,6 +1699,7 @@ async function iniciar() {
   try { await abrirDB(); } catch (e) { $('gate-msg').innerHTML = '<div class="aviso err">Este navegador no permite guardar datos (IndexedDB): ' + esc(e.message) + '</div>'; return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   CFG = await dbGet('kv', 'config'); if (CFG) indexar();
+  CLIENTES = (await dbGet('kv', 'clientes')) || [];
   MANTS = await dbAll('mants'); await refrescarCola();
   correo = localStorage.getItem('mt_correo') || '';
   try { const s = JSON.parse(sessionStorage.getItem('mt_tok') || 'null'); if (s && s.v > Date.now()) { token = s.t; tokenVence = s.v; } } catch (e) {}
