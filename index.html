@@ -172,6 +172,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <button data-v="nuevo" onclick="nuevoMant()">＋ Nuevo</button>
     <button data-v="agenda" onclick="abrirAgenda()">📅 Agenda</button>
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
+    <button data-v="termoPC" onclick="abrirTermoPC()">🌡 Termografía</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
     <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
   </nav>
@@ -194,6 +195,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
 <div class="cargando" id="cargando"><div id="cargando-txt">Cargando…</div></div>
 <input type="file" id="inp-foto" accept="image/*" capture="environment" style="display:none" onchange="fotoElegida(this)">
 <input type="file" id="inp-img" accept="image/jpeg,image/png" style="display:none" onchange="fotoElegida(this)">
+<input type="file" id="inp-termo" accept="image/*" style="display:none" onchange="termoPCImagen(this)">
 
 <div id="lpdp-banner" role="dialog" aria-modal="true" aria-labelledby="lpdp-titulo">
   <div class="lpdp-caja">
@@ -678,6 +680,7 @@ async function sincronizar(manual) {
   } finally {
     sincronizando = false; await refrescarCola();
     if (['inicio', 'mant', 'sync'].indexOf(vista) >= 0) render();
+    else if (vista === 'eq' && !COLA.length) pintarEstado();
   }
 }
 function iniciarSesionParaSubir() {
@@ -698,7 +701,45 @@ function pintarEstado() {
 }
 window.addEventListener('online', () => { pintarEstado(); sincronizar(); });
 window.addEventListener('offline', pintarEstado);
-setInterval(() => { if (COLA.length && !colaError) sincronizar(); }, 60000);
+setInterval(async () => { await autoAvance(); if (COLA.length && !colaError) sincronizar(); }, 60000);
+// ─── subida automática del avance (Carlos, 18-12-2026: en Corcoran los tableros quedaron solo en el teléfono) ───
+// Cada minuto revisa los tableros en curso con TAG y tipo: si cambiaron desde el último envío, los pone en la cola
+// (checklist + fotos). La cola los sube cuando hay señal y sesión. No hace falta presionar «Subir avance».
+function firmaEq(eq) {
+  const t = Object.assign({}, eq.tablero); delete t.codigoQr;
+  const txt = JSON.stringify([t, eq.resp, eq.dif, eq.disp, eq.muestras, eq.horas, eq.fotos, eq.fotosHall, eq.firmas, eq.firmantes]);
+  let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h * 33) ^ txt.charCodeAt(i)) >>> 0;
+  return txt.length + '.' + h;
+}
+async function autoAvance() {
+  let algo = false;
+  for (const m of MANTS) {
+    if (m.estado === 'CERRADO') continue;
+    let cambio = false;
+    if (!m.subido && !COLA.some((q) => q.tipo === 'mant' && q.mantId === m.id)) { await encolar({ tipo: 'mant', id: m.id, mantId: m.id }); algo = true; }
+    for (const eq of m.eqs) {
+      if (eq.estado === 'CERRADO' || !eq.tablero.tag || !eq.tablero.tipo) continue;
+      const f = firmaEq(eq);
+      if (eq.firmaEnviada === f) continue;
+      await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: false });
+      await encolarArchivosDe(m, eq, false);
+      eq.firmaEnviada = f; cambio = true; algo = true;
+    }
+    if (cambio) await dbPut('mants', JSON.parse(JSON.stringify(m)));
+  }
+  if (algo) { await refrescarCola(); if (vista === 'inicio' || vista === 'mant') render(); }
+}
+// Aviso visible de lo que aún no llega a Drive, con botón para subir (inicia sesión si venció).
+function avisoPendiente(mantId) {
+  const n = COLA.filter((q) => !mantId || q.mantId === mantId).length;
+  if (!n) return '';
+  const sesion = token && Date.now() < tokenVence;
+  const motivo = colaError ? 'El servidor rechazó un envío: ' + esc(colaError) :
+    !window.__MOCK__ && !navigator.onLine ? 'Sin señal: se sube solo al volver la señal.' :
+    !sesion ? '<b>La sesión de Google venció:</b> presiona «Subir ahora» e inicia sesión.' : sincronizando ? 'Subiendo…' : 'Se suben en un momento.';
+  return '<div class="aviso ' + (colaError || !sesion ? 'err' : 'amb') + '"><b>⚠ ' + n + ' envío' + (n > 1 ? 's' : '') + (mantId ? ' de este mantenimiento' : '') + ' aún no llega' + (n > 1 ? 'n' : '') + ' a Drive.</b> ' + motivo +
+    ' No borres la app ni los datos del navegador hasta que diga «Todo subido».<div class="fila" style="margin-top:8px"><button class="btn chico" onclick="sincronizar(true)"' + (sincronizando ? ' disabled' : '') + '>Subir ahora</button></div></div>';
+}
 
 // ─── navegación ───────────────────────────────────────────────
 function ir(v, params, sinHistorial) {
@@ -713,7 +754,7 @@ function render() {
   $('h-sub').textContent = m && ['mant', 'eq', 'etiqueta', 'cabecera'].indexOf(vista) >= 0 ? (m.obra + ' · ' + (m.cliente || '')) : (correo || 'SENERCOM Ltda.');
   const pl = m && plantillaDe(m.plantilla);
   $('h-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP + (pl && ['mant', 'eq'].indexOf(vista) >= 0 ? ' · ' + pl.codigo + ' REV ' + pl.rev : '');
-  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda }[vista] || vInicio;
+  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda, termoPC: vTermoPC }[vista] || vInicio;
   $('main').innerHTML = f();
   if (vista === 'eq' && act.paso === 'cie') prepararFirmas();
 }
@@ -733,7 +774,7 @@ function vInicio() {
       (pend ? '<div class="s" style="color:var(--amb)">' + pend + ' por subir</div>' : m.subido ? '<div class="s" style="color:var(--verde)">subido</div>' : '') + '</div></div>';
   };
   const activas = CFG.plantillas.filter((p) => p.activa).length;
-  return '<div class="card"><h3>Mantenimientos en curso<span class="der">' + enCurso.length + '</span></h3>' +
+  return avisoPendiente() + '<div class="card"><h3>Mantenimientos en curso<span class="der">' + enCurso.length + '</span></h3>' +
     (enCurso.length ? enCurso.map(fila).join('') : '<div class="vacio-grande">No hay mantenimientos en curso en este teléfono.<br><br><button class="btn" onclick="nuevoMant()">＋ Nuevo mantenimiento</button></div>') + '</div>' +
     (cerrados.length ? '<div class="card"><h3>Cerrados en este teléfono<span class="der">' + cerrados.length + '</span></h3>' + cerrados.map(fila).join('') + '</div>' : '') +
     '<div class="nota">' + activas + ' checklist activos · configuración del ' + esc(CFG.guardado || '') + (window.__MOCK__ ? ' · <b>MODO PRUEBA (backend simulado)</b>' : '') + '</div>';
@@ -864,6 +905,7 @@ function vMant() {
     return '<div class="lista-item" onclick="abrirEq(\'' + eq.id + '\')"><div class="mono" style="color:var(--gt);min-width:24px">' + eq.n + '</div><div><div class="t">' + esc(eq.tablero.tag || '(sin TAG)') + '</div>' +
       '<div class="s">' + esc(eq.tablero.tipo || '') + (eq.tablero.ubicacion ? ' · ' + esc(eq.tablero.ubicacion) : '') + (eq.tablero.codigoQr ? ' · <span class="mono">' + esc(eq.tablero.codigoQr) + '</span>' : '') + '</div></div>' +
       '<div class="d">' + (eq.estado === 'CERRADO' ? '<span class="chip V">cerrado</span>' : '<span class="chip am">en curso</span>') +
+      (COLA.some((q) => q.mantId === m.id && (q.id === eq.id || q.eqId === eq.id)) ? '<div class="s" style="color:var(--amb)">por subir</div>' : eq.subido ? '<div class="s" style="color:var(--verde)">subido</div>' : '') +
       (hs.length ? '<div class="s">' + hs.length + ' hallazgo' + (hs.length > 1 ? 's' : '') + (nA ? ' · <b style="color:var(--rojo)">' + nA + ' crítico' + (nA > 1 ? 's' : '') + '</b>' : '') + '</div>' : '') + '</div></div>';
   }).join('');
   const usados = new Set(m.eqs.map((e) => e.tablero.codigoQr).filter(Boolean));
@@ -871,7 +913,7 @@ function vMant() {
   const prev = ((m.historial && m.historial.tableros) || []).filter((t) => !usados.has(t.CODIGO_QR) && (!tipos.length || tipos.indexOf(String(t.TIPO).toUpperCase()) >= 0));
   const abiertos = (m.historial && m.historial.hallazgosAbiertos) || [];
   const cerrados = m.eqs.filter((e) => e.estado === 'CERRADO').length;
-  return procHtml(pl) +
+  return avisoPendiente(m.id) + procHtml(pl) +
     '<div class="card"><h3>' + esc(pl ? pl.nombre : m.plantilla) + '<span class="der"><button class="lnk" onclick="editarCabecera()">Editar datos</button></span></h3>' +
     '<div class="nota">' + (m.folio ? 'Folio <b class="mono" style="color:var(--nar)">' + esc(m.folio) + '</b> · ' : '<span style="color:var(--amb)">Folio por asignar (se asigna al subir)</span> · ') +
     'Obra <b class="mono">' + esc(m.obra) + '</b> · ' + esc(m.cliente) + ' (' + esc(m.rutCliente) + ') · ' + dma(m.fecha) + '<br>Técnicos: ' + esc(m.tecnicos.join(', ')) +
@@ -902,6 +944,7 @@ function cardInforme(m) {
   return '<div class="card"><h3>Informe consolidado</h3>' +
     '<div class="nota">Se arma un Google Doc editable en la carpeta «03 - INFORME CONSOLIDADO» de la obra, con todos los equipos, hallazgos con foto y su norma. ' +
     'El ingeniero a cargo (' + esc(nombrePersona(m.ingeniero) || '—') + ') lo revisa, corrige y lo aprueba: ahí se pone su firma digitalizada. Después lo aprueba Gerencia y queda el PDF «APROBADO». La firma del cliente sale del cierre del checklist.</div>' +
+    '<div class="aviso info" style="margin-top:8px">🌡 Si la termografía se tomó con la cámara externa, cárgala <b>antes de generar el informe</b> (en cada tablero o en el menú «🌡 Termografía»). Si la cargas después, vuelve a generar el informe.</div>' +
     '<label class="fila" style="margin:10px 0;font-size:13.5px"><input type="checkbox" id="inf-valores" checked> <span>Incluir <b>valorización referencial</b> de los trabajos recomendados (el ingeniero decide; se puede quitar después en el Doc)</span></label>' +
     (pend ? '<div class="aviso amb">Primero sube todo lo pendiente de este mantenimiento (Sincronización).</div>' :
       '<button class="btn" id="btn-informe" onclick="generarInforme(this)">📄 Generar informe</button>') +
@@ -1445,7 +1488,8 @@ function pTermo(m, eq) {
   eq.termo = eq.termo || [];
   const col = { 'REPARAR YA': 'R', PROBABLE: 'am', POSIBLE: 'am', NORMAL: 'V' };
   return '<div class="card"><h3>Termografía por punto<span class="der">ΔT entre componentes similares (NETA MTS)</span></h3>' +
-    '<div class="nota" style="margin-bottom:8px">Por cada punto: ubicación (ej. borne fase R de la protección general), T° máxima, T° de referencia, la imagen térmica y la normal. Se guarda en la carpeta 02 - TERMOGRAFÍAS. Necesita conexión y que el tablero ya esté subido.</div>' +
+    '<div class="nota" style="margin-bottom:8px">Por cada punto: ubicación (ej. borne fase R de la protección general), T° máxima, T° de referencia, la imagen térmica y la normal. Se guarda en la carpeta 02 - TERMOGRAFÍAS. Necesita conexión. ' +
+      '<b>Cámara térmica externa:</b> las imágenes se pueden cargar después desde la galería (aquí, aunque el tablero esté cerrado) o desde el PC en el menú «🌡 Termografía», hasta que Gerencia apruebe el informe. Carga la termografía de un tablero en un solo equipo: al subir se reemplazan los puntos anteriores.</div>' +
     eq.termo.map((p, i) => { const s = sevTermo(p); return '<div class="item"><div class="fila"><b class="mono">P' + (i + 1) + '</b>' + (s ? '<span class="chip ' + col[s] + '">ΔT ' + (Math.round((numero(p.tMax) - numero(p.tRef)) * 10) / 10) + ' °C · ' + s + '</span>' : '') + '<button class="lnk" style="margin-left:auto" onclick="eqActual().termo.splice(' + i + ',1);guardar(mantActual());render()">✕ quitar</button></div>' +
       '<div class="grid2"><div><label class="f">Ubicación</label><input value="' + esc(p.ubicacion) + '" oninput="termo(' + i + ',\'ubicacion\',this.value)"></div><div><label class="f">Conductor o componente</label><input value="' + esc(p.conductor) + '" oninput="termo(' + i + ',\'conductor\',this.value)"></div></div>' +
       '<div class="grid2"><div><label class="f">T° máxima (°C)</label><input inputmode="decimal" value="' + esc(p.tMax) + '" oninput="termo(' + i + ',\'tMax\',this.value)" onchange="render()"></div><div><label class="f">T° de referencia (°C)</label><input inputmode="decimal" value="' + esc(p.tRef) + '" oninput="termo(' + i + ',\'tRef\',this.value)" onchange="render()"></div></div>' +
@@ -1453,13 +1497,18 @@ function pTermo(m, eq) {
       '<div class="foto-slot">' + (p.vis ? miniatura(p.vis) : '<div class="vacio">📷</div>') + '<button class="btn sec chico" onclick="pedirFoto({termo:{i:' + i + ',campo:\'vis\'}},true)">Imagen normal</button></div></div></div>'; }).join('') +
     '<div class="fila" style="margin-top:8px"><button class="btn sec chico" onclick="eqActual().termo.push({ubicacion:\'\',conductor:\'\',tMax:\'\',tRef:\'\',ir:\'\',vis:\'\'});guardar(mantActual());render()">＋ Punto</button></div></div>' +
     '<div id="termo-res"></div><div class="fila"><button class="btn" onclick="guardarTermo(this)"' + (eq.termo.length ? '' : ' disabled') + '>Subir termografía</button>' +
-    (eq.subido ? '' : '<span class="nota">Primero sube el tablero (botón «Guardar avance y subir» en Cierre).</span>') + '</div>';
+    (eq.subido ? '' : '<span class="nota">Al presionar se sube primero el tablero.</span>') + '</div>';
 }
 function termo(i, k, v) { eqActual().termo[i][k] = v; guardar(mantActual()); }
 async function guardarTermo(btn) {
   const m = mantActual(), eq = eqActual();
   btn.disabled = true; cargando(true, 'Subiendo termografía…');
   try {
+    if (!m.subido) await enviar({ tipo: 'mant', id: m.id, mantId: m.id });
+    if (!eq.subido) {
+      if (!eq.tablero.tag || !eq.tablero.tipo) throw new Error('Para subir la termografía, primero completa el TAG y el tipo del tablero.');
+      await enviar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: false });
+    }
     const puntos = [];
     for (const p of eq.termo) {
       const urls = {};
@@ -1474,6 +1523,83 @@ async function guardarTermo(btn) {
     const graves = d.puntos.filter((x) => x.severidad === 'REPARAR YA').length;
     $('termo-res').innerHTML = '<div class="aviso ok">✔ Termografía subida (' + d.puntos.length + ' puntos).' + (graves ? ' <b style="color:var(--rojo)">' + graves + ' para reparar ya: regístralos también como hallazgo en el checklist.</b>' : '') + '</div>';
   } catch (e) { $('termo-res').innerHTML = '<div class="aviso err">' + esc(e.message) + '</div>'; }
+  finally { btn.disabled = false; cargando(false); }
+}
+
+// ─── termografía posterior desde cualquier equipo (Carlos, 18-12-2026: cámara térmica externa) ───
+// Lista los mantenimientos subidos (últimos 180 días, sin informe aprobado por Gerencia) con sus tableros y los
+// puntos ya cargados. Las imágenes se eligen desde archivos (PC) o la galería. Se guarda todo el tablero de una vez.
+let TP = { lista: null, err: '', mantId: '', tmId: '', puntos: [], fotoI: -1, fotoCampo: '' };
+async function abrirTermoPC() { ir('termoPC', { termoPaso: 'lista' }); await cargarTermoPC(); }
+async function cargarTermoPC() {
+  TP.err = '';
+  try { const d = await api('termoPendientes', {}, true); TP.lista = d.mantenimientos || []; }
+  catch (e) { TP.err = e.sinSesion ? 'Inicia sesión con Google para ver los mantenimientos.' : e.red ? 'Necesitas conexión.' : e.message; }
+  if (vista === 'termoPC') render();
+}
+function tpMant() { return (TP.lista || []).find((m) => m.id === TP.mantId); }
+function tpTab() { const m = tpMant(); return m && m.tableros.find((t) => t.id === TP.tmId); }
+function elegirTermoPC(mantId, tmId) {
+  TP.mantId = mantId; TP.tmId = tmId; const t = tpTab();
+  TP.puntos = (t ? t.puntos : []).map((p) => ({ ubicacion: p.ubicacion, conductor: p.conductor, tMax: p.tMax, tRef: p.tRef, irUrl: p.irUrl, visUrl: p.visUrl }));
+  ir('termoPC', { termoPaso: 'tablero' });
+}
+function vTermoPC() {
+  if (act.termoPaso === 'tablero' && tpTab()) return vTermoPCTablero();
+  const cab = '<div class="card"><h3>🌡 Termografía posterior<span class="der"><button class="lnk" onclick="cargarTermoPC().then(render)">actualizar</button></span></h3>' +
+    '<div class="nota">Para la cámara térmica externa: carga las imágenes después de la visita, desde el PC o el teléfono. Aparecen los mantenimientos ya subidos de los últimos 180 días cuyo informe aún no aprueba Gerencia.</div></div>';
+  if (TP.err) return cab + '<div class="aviso err">' + esc(TP.err) + '</div>';
+  if (!TP.lista) return cab + '<div class="card"><div class="nota">Cargando…</div></div>';
+  if (!TP.lista.length) return cab + '<div class="card"><div class="vacio-grande">No hay mantenimientos con tableros subidos pendientes de informe aprobado.</div></div>';
+  return cab + TP.lista.map((m) => '<div class="card"><h3>' + (m.folio ? '<span class="mono" style="color:var(--nar)">' + esc(m.folio) + '</span> · ' : '') + esc(m.obra) + ' · ' + esc(m.cliente) + '<span class="der">' + esc(dma(m.fecha)) + '</span></h3>' +
+    m.tableros.map((t) => '<div class="lista-item" onclick="elegirTermoPC(\'' + esc(m.id) + '\',\'' + esc(t.id) + '\')"><div class="mono" style="color:var(--gt);min-width:24px">' + t.n + '</div><div><div class="t">' + esc(t.tag || '(sin TAG)') + '</div><div class="s">' + esc(t.codigoQr || '') + '</div></div>' +
+      '<div class="d">' + (t.puntos.length ? '<span class="chip V">' + t.puntos.length + ' punto' + (t.puntos.length > 1 ? 's' : '') + '</span>' : '<span class="chip am">sin termografía</span>') + '</div></div>').join('') + '</div>').join('');
+}
+function vTermoPCTablero() {
+  const m = tpMant(), t = tpTab();
+  const col = { 'REPARAR YA': 'R', PROBABLE: 'am', POSIBLE: 'am', NORMAL: 'V' };
+  const img = (p, k) => p[k + 'Data'] ? '<img src="' + p[k + 'Data'] + '" alt="">' : p[k + 'Url'] ? '<a href="' + esc(p[k + 'Url']) + '" target="_blank" rel="noopener" class="vacio" style="text-decoration:none">✔ ver</a>' : '<div class="vacio">' + (k === 'ir' ? '🌡' : '📷') + '</div>';
+  return '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← Volver a la lista</button></div>' +
+    '<div class="card"><h3>' + esc(t.tag || 'Tablero ' + t.n) + '<span class="der">' + (m.folio ? esc(m.folio) + ' · ' : '') + esc(m.obra) + '</span></h3>' +
+    '<div class="nota">' + esc(m.cliente) + ' · ' + esc(dma(m.fecha)) + '. Al guardar se reemplazan los puntos de este tablero por los de esta pantalla.' + (m.informe ? ' <b>Ya hay un informe borrador: después de guardar, vuelve a generarlo para que incluya la termografía.</b>' : '') + '</div></div>' +
+    '<div class="card"><h3>Puntos<span class="der">ΔT entre componentes similares (NETA MTS)</span></h3>' +
+    TP.puntos.map((p, i) => { const s = sevTermo(p); return '<div class="item"><div class="fila"><b class="mono">P' + (i + 1) + '</b>' + (s ? '<span class="chip ' + col[s] + '">ΔT ' + (Math.round((numero(p.tMax) - numero(p.tRef)) * 10) / 10) + ' °C · ' + s + '</span>' : '') + '<button class="lnk" style="margin-left:auto" onclick="TP.puntos.splice(' + i + ',1);render()">✕ quitar</button></div>' +
+      '<div class="grid2"><div><label class="f">Ubicación</label><input value="' + esc(p.ubicacion) + '" oninput="TP.puntos[' + i + '].ubicacion=this.value"></div><div><label class="f">Conductor o componente</label><input value="' + esc(p.conductor) + '" oninput="TP.puntos[' + i + '].conductor=this.value"></div></div>' +
+      '<div class="grid2"><div><label class="f">T° máxima (°C)</label><input inputmode="decimal" value="' + esc(p.tMax) + '" oninput="TP.puntos[' + i + '].tMax=this.value" onchange="render()"></div><div><label class="f">T° de referencia (°C)</label><input inputmode="decimal" value="' + esc(p.tRef) + '" oninput="TP.puntos[' + i + '].tRef=this.value" onchange="render()"></div></div>' +
+      '<div class="grid2"><div class="foto-slot">' + img(p, 'ir') + '<button class="btn sec chico" onclick="pedirTermoPC(' + i + ',\'ir\')">Imagen térmica</button></div>' +
+      '<div class="foto-slot">' + img(p, 'vis') + '<button class="btn sec chico" onclick="pedirTermoPC(' + i + ',\'vis\')">Imagen normal</button></div></div></div>'; }).join('') +
+    '<div class="fila" style="margin-top:8px"><button class="btn sec chico" onclick="TP.puntos.push({ubicacion:\'\',conductor:\'\',tMax:\'\',tRef:\'\'});render()">＋ Punto</button></div></div>' +
+    '<div id="tp-res"></div><div class="fila"><button class="btn" onclick="guardarTermoPC(this)">Guardar termografía</button></div>';
+}
+function pedirTermoPC(i, campo) { TP.fotoI = i; TP.fotoCampo = campo; const inp = $('inp-termo'); inp.value = ''; inp.click(); }
+async function termoPCImagen(inp) {
+  const f = inp.files && inp.files[0], p = TP.puntos[TP.fotoI]; if (!f || !p) return;
+  try { cargando(true, 'Preparando imagen…'); const c = await comprimir(f, 1600); p[TP.fotoCampo + 'Data'] = c.data; p[TP.fotoCampo + 'Url'] = ''; p[TP.fotoCampo + 'Id'] = ''; render(); }
+  catch (e) { avisar(e.message); } finally { cargando(false); }
+}
+async function guardarTermoPC(btn) {
+  const m = tpMant(), t = tpTab(); if (!m || !t) return;
+  const sinImg = TP.puntos.filter((p) => !(p.irData || p.irUrl)).length;
+  if (sinImg && !confirm(sinImg + ' punto(s) no tienen imagen térmica. ¿Guardar igual?')) return;
+  btn.disabled = true; cargando(true, 'Subiendo termografía…');
+  try {
+    const puntos = [];
+    for (let i = 0; i < TP.puntos.length; i++) {
+      const p = TP.puntos[i];
+      for (const k of ['ir', 'vis']) {
+        if (!p[k + 'Data'] || p[k + 'Url']) continue;
+        p[k + 'Id'] = p[k + 'Id'] || idNuevo('F');   // mismo id si se vuelve a intentar: el servidor no lo duplica
+        const tipo = k === 'ir' ? 'TERMO_IR' : 'TERMO_VISIBLE';
+        const d = await api('subirArchivo', { id: p[k + 'Id'], mantId: m.id, tableroMantId: t.id, tipo: tipo, nombre: tipo + ' punto ' + (i + 1) + ' - ' + (t.tag || 'tablero ' + t.n), mime: 'image/jpeg', base64: p[k + 'Data'].split(',')[1] });
+        p[k + 'Url'] = d.url;
+      }
+      puntos.push({ ubicacion: p.ubicacion, conductor: p.conductor, tMax: p.tMax, tRef: p.tRef, imgIrUrl: p.irUrl || '', imgVisUrl: p.visUrl || '' });
+    }
+    const d = await api('guardarTermografia', { tableroMantId: t.id, puntos: puntos });
+    t.puntos = TP.puntos.map((p, i) => ({ punto: i + 1, ubicacion: p.ubicacion, conductor: p.conductor, tMax: p.tMax, tRef: p.tRef, irUrl: p.irUrl || '', visUrl: p.visUrl || '' }));
+    const graves = d.puntos.filter((x) => x.severidad === 'REPARAR YA').length;
+    $('tp-res').innerHTML = '<div class="aviso ok">✔ Termografía guardada (' + d.puntos.length + ' puntos) en la carpeta 02 - TERMOGRAFÍAS.' + (graves ? ' <b style="color:var(--rojo)">' + graves + ' para reparar ya: inclúyelos como hallazgo en el informe.</b>' : '') + (m.informe ? ' Vuelve a generar el informe.' : '') + '</div>';
+  } catch (e) { $('tp-res').innerHTML = '<div class="aviso err">' + esc(e.sinSesion ? 'Inicia sesión con Google y vuelve a presionar «Guardar termografía».' : e.message) + '</div>'; }
   finally { btn.disabled = false; cargando(false); }
 }
 
