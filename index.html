@@ -172,7 +172,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <button data-v="nuevo" onclick="nuevoMant()">＋ Nuevo</button>
     <button data-v="agenda" onclick="abrirAgenda()">📅 Agenda</button>
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
-    <button data-v="termoPC" onclick="abrirTermoPC()">🌡 Termografía</button>
+    <button data-v="termoPC" onclick="abrirTermoPC()">🌡 Termografía e informe</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
     <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
   </nav>
@@ -1529,7 +1529,7 @@ async function guardarTermo(btn) {
 // ─── termografía posterior desde cualquier equipo (Carlos, 18-12-2026: cámara térmica externa) ───
 // Lista los mantenimientos subidos (últimos 180 días, sin informe aprobado por Gerencia) con sus tableros y los
 // puntos ya cargados. Las imágenes se eligen desde archivos (PC) o la galería. Se guarda todo el tablero de una vez.
-let TP = { lista: null, err: '', mantId: '', tmId: '', puntos: [], fotoI: -1, fotoCampo: '' };
+let TP = { lista: null, err: '', mantId: '', tmId: '', puntos: [], fotoI: -1, fotoCampo: '', msg: '' };
 async function abrirTermoPC() { ir('termoPC', { termoPaso: 'lista' }); await cargarTermoPC(); }
 async function cargarTermoPC() {
   TP.err = '';
@@ -1546,14 +1546,55 @@ function elegirTermoPC(mantId, tmId) {
 }
 function vTermoPC() {
   if (act.termoPaso === 'tablero' && tpTab()) return vTermoPCTablero();
-  const cab = '<div class="card"><h3>🌡 Termografía posterior<span class="der"><button class="lnk" onclick="cargarTermoPC().then(render)">actualizar</button></span></h3>' +
-    '<div class="nota">Para la cámara térmica externa: carga las imágenes después de la visita, desde el PC o el teléfono. Aparecen los mantenimientos ya subidos de los últimos 180 días cuyo informe aún no aprueba Gerencia.</div></div>';
+  const cab = '<div class="card"><h3>🌡 Termografía e informe<span class="der"><button class="lnk" onclick="cargarTermoPC().then(render)">actualizar</button></span></h3>' +
+    '<div class="nota">Para terminar en la oficina, desde el PC: carga las imágenes de la cámara térmica externa en cada tablero y después genera y aprueba el informe consolidado. Aparecen los mantenimientos ya subidos de los últimos 180 días cuyo informe aún no aprueba Gerencia.</div></div>' +
+    (TP.msg ? '<div class="aviso ok">' + TP.msg + '</div>' : '');
   if (TP.err) return cab + '<div class="aviso err">' + esc(TP.err) + '</div>';
   if (!TP.lista) return cab + '<div class="card"><div class="nota">Cargando…</div></div>';
   if (!TP.lista.length) return cab + '<div class="card"><div class="vacio-grande">No hay mantenimientos con tableros subidos pendientes de informe aprobado.</div></div>';
   return cab + TP.lista.map((m) => '<div class="card"><h3>' + (m.folio ? '<span class="mono" style="color:var(--nar)">' + esc(m.folio) + '</span> · ' : '') + esc(m.obra) + ' · ' + esc(m.cliente) + '<span class="der">' + esc(dma(m.fecha)) + '</span></h3>' +
     m.tableros.map((t) => '<div class="lista-item" onclick="elegirTermoPC(\'' + esc(m.id) + '\',\'' + esc(t.id) + '\')"><div class="mono" style="color:var(--gt);min-width:24px">' + t.n + '</div><div><div class="t">' + esc(t.tag || '(sin TAG)') + '</div><div class="s">' + esc(t.codigoQr || '') + '</div></div>' +
-      '<div class="d">' + (t.puntos.length ? '<span class="chip V">' + t.puntos.length + ' punto' + (t.puntos.length > 1 ? 's' : '') + '</span>' : '<span class="chip am">sin termografía</span>') + '</div></div>').join('') + '</div>').join('');
+      '<div class="d">' + (t.puntos.length ? '<span class="chip V">' + t.puntos.length + ' punto' + (t.puntos.length > 1 ? 's' : '') + '</span>' : '<span class="chip am">sin termografía</span>') +
+      '<div class="s">' + (t.estado === 'CERRADO' ? 'cerrado' : '<span style="color:var(--amb)">sin cerrar</span>') + '</div></div></div>').join('') + tpInformeHtml(m) + '</div>').join('');
+}
+// Informe consolidado desde el PC (Carlos, 21-12-2026): generar, ver y aprobar sin el equipo de terreno.
+function tpInformeHtml(m) {
+  const cerr = m.tableros.filter((t) => t.estado === 'CERRADO').length, tot = m.tableros.length;
+  const yo = ((CFG && CFG.personal) || []).find((p) => String(p.correo).toLowerCase() === correo);
+  const soyIng = correo === m.ingeniero, soyRev = yo && String(yo.rol).toUpperCase() === 'GERENTE';
+  const estado = (i) => i.aproboRev ? '<span class="chip V">Aprobado</span>' : i.aproboIng ? '<span class="chip am">Firmado por el ingeniero · falta Gerencia</span>' : '<span class="chip am">Borrador</span>';
+  const puedeAprobar = (i) => !i.aproboRev && ((!i.aproboIng && soyIng) || (i.aproboIng && soyRev));
+  return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid #eee"><b>Informe consolidado</b> <span class="nota">· ' + cerr + '/' + tot + ' tableros cerrados · ingeniero a cargo: ' + esc(nombrePersona(m.ingeniero) || m.ingeniero || '—') + '</span>' +
+    (cerr < tot ? '<div class="aviso amb" style="margin-top:6px">Hay tableros sin cerrar (sin firma ni PDF del checklist). Lo ideal es cerrarlos y subirlos desde el equipo de terreno; si eso ya no es posible, puedes generar el informe igual y esos tableros salen con su avance.</div>' : '') +
+    '<label class="fila" style="margin:8px 0;font-size:13.5px"><input type="checkbox" id="tpv-' + esc(m.id) + '" checked> <span>Incluir <b>valorización referencial</b></span></label>' +
+    '<div class="fila"><button class="btn" onclick="tpGenerar(this,\'' + esc(m.id) + '\')">📄 Generar informe</button>' + (m.carpetaUrl ? '<a href="' + esc(m.carpetaUrl) + '" target="_blank" rel="noopener">Carpeta en Drive ↗</a>' : '') + '</div>' +
+    (m.informes && m.informes.length ? '<div style="margin-top:10px">' + m.informes.map((i) => '<div class="lista-item" style="cursor:default"><div><div class="t">' + esc(i.fecha || 'Informe') + (i.conValores ? ' · con valores ' + clp(i.total) : ' · sin valores') + '</div>' +
+      '<div style="margin-top:4px">' + estado(i) + '</div>' + (puedeAprobar(i) ? '<button class="btn chico" style="margin-top:6px" onclick="tpAprobar(this,\'' + esc(i.docId) + '\')">✍️ Aprobar y firmar' + (i.aproboIng ? ' (Gerencia)' : '') + '</button>' : '') + '</div>' +
+      '<div class="d"><a href="' + esc(i.docUrl) + '" target="_blank" rel="noopener">Doc ↗</a><br><a href="' + esc(i.pdfUrl) + '" target="_blank" rel="noopener">PDF ↗</a></div></div>').join('') +
+      '<div class="nota">El último informe generado es el que vale: revísalo en el Doc antes de aprobar. Si cargas más termografía, genera uno nuevo.</div></div>' : '') + '</div>';
+}
+async function tpGenerar(btn, mantId) {
+  const m = (TP.lista || []).find((x) => x.id === mantId); if (!m) return;
+  const abiertos = m.tableros.filter((t) => t.estado !== 'CERRADO');
+  if (abiertos.length && !confirm('Hay ' + abiertos.length + ' tablero(s) sin cerrar: ' + abiertos.map((t) => t.tag || 'tablero ' + t.n).join(', ') + '. ¿Generar el informe igual?')) return;
+  const conValores = !!($('tpv-' + mantId) && $('tpv-' + mantId).checked);
+  btn.disabled = true; cargando(true, 'Armando el informe… (puede tardar un minuto)');
+  try {
+    const d = await api('generarInforme', { mantId: mantId, conValores: conValores, aunqueAbiertos: abiertos.length > 0 });
+    TP.msg = '✔ Informe ' + esc(m.folio || '') + ' listo: <a href="' + esc(d.docUrl) + '" target="_blank" rel="noopener">abrir el Doc</a> · <a href="' + esc(d.pdfUrl) + '" target="_blank" rel="noopener">PDF borrador</a>. Revísalo y apruébalo abajo.';
+    await cargarTermoPC(); window.scrollTo(0, 0);
+  } catch (e) { avisar(e.sinSesion ? 'Inicia sesión con Google para generar el informe.' : 'No se pudo generar el informe: ' + e.message); btn.disabled = false; }
+  finally { cargando(false); }
+}
+async function tpAprobar(btn, docId) {
+  if (!confirm('¿Revisaste el Doc? Al aprobar se pone tu firma digitalizada y se arma un PDF nuevo.')) return;
+  btn.disabled = true; cargando(true, 'Firmando el informe…');
+  try {
+    const d = await api('aprobarInforme', { docId: docId });
+    TP.msg = d.final ? '✔ Informe aprobado. <a href="' + esc(d.pdfUrl) + '" target="_blank" rel="noopener">PDF «APROBADO»</a> en la carpeta 03 - INFORME CONSOLIDADO de la obra. (El mantenimiento sale de esta lista.)' : '✔ Firmado por el ingeniero. Ahora falta la aprobación de Gerencia.';
+    await cargarTermoPC(); window.scrollTo(0, 0);
+  } catch (e) { avisar(e.sinSesion ? 'Inicia sesión con Google para aprobar.' : 'No se pudo aprobar: ' + e.message); btn.disabled = false; }
+  finally { cargando(false); }
 }
 function vTermoPCTablero() {
   const m = tpMant(), t = tpTab();
