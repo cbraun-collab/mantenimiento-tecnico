@@ -177,6 +177,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
     <button data-v="termoPC" onclick="abrirTermoPC()">🌡 Termografía e informe</button>
     <button data-v="etqPC" onclick="abrirEtqPC()">🏷 Etiquetas QR</button>
+    <button data-v="evo" onclick="abrirEvo()">📈 Evolución</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
     <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
   </nav>
@@ -661,7 +662,8 @@ async function enviar(q) {
   } else if (q.tipo === 'eq') {
     const eq = m.eqs.find((e) => e.id === q.id); if (!eq) return;
     const d = await api('guardarTablero', await payloadEq(m, eq, q.cerrado));
-    eq.tablero.codigoQr = d.codigoQr; eq.carpetaUrl = d.carpetaUrl; eq.resultado = d.resultado; eq.subido = q.cerrado ? 'CERRADO' : 'AVANCE';
+    if (!eq.deHistorial) eq.tablero.codigoQr = d.codigoQr; // si se eligió del historial, manda ese código
+    eq.carpetaUrl = d.carpetaUrl; eq.resultado = d.resultado; eq.subido = q.cerrado ? 'CERRADO' : 'AVANCE';
     if (d.avisoCritico) eq.aviso = d.avisoCritico;
     await guardar(m, true);
   } else if (q.tipo === 'arch') {
@@ -794,7 +796,7 @@ function render() {
   $('h-sub').textContent = m && ['mant', 'eq', 'etiqueta', 'cabecera'].indexOf(vista) >= 0 ? (m.obra + ' · ' + (m.cliente || '')) : (correo || 'SENERCOM Ltda.');
   const pl = m && plantillaDe(m.plantilla);
   $('h-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP + (pl && ['mant', 'eq'].indexOf(vista) >= 0 ? ' · ' + pl.codigo + ' REV ' + pl.rev : '');
-  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda, termoPC: vTermoPC, etqPC: vEtqPC }[vista] || vInicio;
+  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda, termoPC: vTermoPC, etqPC: vEtqPC, evo: vEvo }[vista] || vInicio;
   $('main').innerHTML = f();
   if (vista === 'eq' && act.paso === 'cie') prepararFirmas();
 }
@@ -863,7 +865,7 @@ function vCabecera() {
       return '<label class="f">Contactos de ' + esc(c.nombre) + ' en la base de la empresa</label><select onchange="elegirContacto(this.value)"><option value="">' + (i < 0 ? 'Elegir contacto… (o escribirlo abajo)' : 'Otro contacto (escribirlo abajo)') + '</option>' +
         c.contactos.map((x, j) => '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + esc(x.nombre || x.correo) + (x.cargo ? ' · ' + esc(x.cargo) : '') + (x.correo ? ' · ' + esc(x.correo) : '') + '</option>').join('') + '</select>'; })() +
     '<div class="grid2"><div><label class="f">Contacto del cliente (quien recibe y firma)</label><input value="' + esc(e.contactoCliente) + '" onchange="editMant.contactoCliente=this.value.trim()"></div>' +
-    '<div><label class="f">Correo del contacto (podrá ver el informe al leer el QR)</label><input type="email" value="' + esc(e.correoContacto || '') + '" placeholder="mantencion@cliente.cl" onchange="editMant.correoContacto=this.value.trim().toLowerCase();render()"></div></div>' + avisoFlujo(e) +
+    '<div><label class="f">Correo del contacto (para enviarle el informe)</label><input type="email" value="' + esc(e.correoContacto || '') + '" placeholder="mantencion@cliente.cl" onchange="editMant.correoContacto=this.value.trim().toLowerCase();render()"></div></div>' + avisoFlujo(e) +
     '<div class="grid2"><div><label class="f">Ingeniero a cargo</label>' + selIngeniero(e) + '</div><div></div></div>' +
     '<div class="grid2"><div><label class="f">Técnicos (uno o más)</label>' + selTecnicos(e) + '</div>' +
     '<div><label class="f">Próxima mantención en (meses)</label><input type="number" min="1" max="60" value="' + esc(e.periodicidadMeses) + '" onchange="editMant.periodicidadMeses=Number(this.value)||12"></div></div>' +
@@ -930,7 +932,7 @@ async function guardarCabecera(btn) {
 async function cargarHistorial(silencioso) {
   const m = mantActual(); if (!m) return;
   try {
-    const d = await api('historial', { rutCliente: m.rutCliente }, true);
+    const d = await api('historial', { rutCliente: m.rutCliente, mantId: m.id }, true);
     m.historial = { tableros: d.tableros || [], hallazgosAbiertos: d.hallazgosAbiertos || [], medicionesAnteriores: d.medicionesAnteriores || {}, fecha: new Date().toLocaleString('es-CL') };
     await guardar(m, true); if (vista === 'mant') render();
   } catch (e) { if (!silencioso) avisar(e.sinSesion || e.red ? 'Sin conexión: el historial se puede cargar después.' : e.message); }
@@ -1039,14 +1041,14 @@ async function estadoHallazgo(id, sel) {
   try { await api('cambiarEstadoHallazgo', { idHallazgo: id, estado: estado, presupuesto: normalizarCodigo(ppto) }); await cargarHistorial(true); }
   catch (e) { avisar(e.sinSesion || e.red ? 'Necesitas conexión para cambiar el estado.' : e.message); sel.disabled = false; sel.value = ''; }
 }
-async function agregarEq(qr) {
-  const m = mantActual(); let datos = {};
-  if (qr) {
+function datosHistorial(m, qr) {
     const t = m.historial.tableros.find((x) => x.CODIGO_QR === qr);
-    datos = { tag: sinApos(t.TAG), nombre: sinApos(t.NOMBRE), tipo: String(t.TIPO || '').toUpperCase(), ubicacion: sinApos(t.UBICACION), gps: sinApos(t.GPS), tension: sinApos(t.TENSION), fases: sinApos(t.FASES),
+    return { tag: sinApos(t.TAG), nombre: sinApos(t.NOMBRE), tipo: String(t.TIPO || '').toUpperCase(), ubicacion: sinApos(t.UBICACION), gps: sinApos(t.GPS), tension: sinApos(t.TENSION), fases: sinApos(t.FASES),
       protA: t.PROT_A, protPolos: sinApos(t.PROT_POLOS), protCurva: sinApos(t.PROT_CURVA), protMarcaModelo: sinApos(t.PROT_MARCA_MODELO), protKa: t.PROT_KA, nCircuitos: t.N_CIRCUITOS, codigoQr: qr };
-  }
-  const eq = nuevoEquipo(m, datos);
+}
+async function agregarEq(qr) {
+  const m = mantActual(), datos = qr ? datosHistorial(m, qr) : {};
+  const eq = nuevoEquipo(m, datos); if (qr) eq.deHistorial = true;
   await guardar(m, true);
   const pl = plantillaDe(m.plantilla);
   ir('eq', { eqId: eq.id, paso: itemsDe(pl).some((i) => i.SECCION === 'SEGURIDAD') ? 'seg' : 'id' });
@@ -1117,7 +1119,7 @@ function campo(lbl, k, eq, extra) {
 }
 function pIdentificacion(m, eq, pl) {
   const t = eq.tablero, tipos = tiposDe(pl), esTab = pl.unidad === 'TABLERO';
-  return '<div class="card"><h3>Identificación ' + esc(delU(pl)) + (t.codigoQr ? '<span class="der mono">' + esc(t.codigoQr) + '</span>' : '') + '</h3>' +
+  return '<div id="dup-tag">' + avisoRepetido(m, eq) + '</div><div class="card"><h3>Identificación ' + esc(delU(pl)) + (t.codigoQr ? '<span class="der mono">' + esc(t.codigoQr) + '</span>' : '') + '</h3>' +
     '<div class="grid2">' + campo('TAG o nombre corto *', 'tag', eq, 'maxlength="40" placeholder="' + (esTab ? 'TDA-01' : 'Identificador') + '"') +
     '<div><label class="f">Tipo *</label><select onchange="datoEq(\'tipo\',this.value,true)"><option value="">Elegir…</option>' + tipos.map((x) => '<option' + (x === t.tipo ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div></div>' +
     '<div class="grid2">' + campo('Nombre o descripción', 'nombre', eq) + campo('Ubicación', 'ubicacion', eq, 'placeholder="Edificio, piso, sala"') + '</div>' +
@@ -1135,7 +1137,27 @@ function fotoSlot(eq, tipo, lbl) {
   return '<div class="foto-slot">' + (id ? miniatura(id) : '<div class="vacio">📷</div>') + '<div style="flex:1;font-size:13.5px">' + esc(lbl) + '</div>' +
     '<button class="btn sec chico" onclick="pedirFoto({tipo:\'' + tipo + '\'})">' + (id ? 'Cambiar' : 'Tomar') + '</button></div>';
 }
-function datoEq(k, v, rerender) { const m = mantActual(), eq = eqActual(); eq.tablero[k] = v; guardar(m); if (rerender) render(); }
+function datoEq(k, v, rerender) { const m = mantActual(), eq = eqActual(); eq.tablero[k] = v; guardar(m); if (rerender) render(); else if (k === 'tag' && $('dup-tag')) $('dup-tag').innerHTML = avisoRepetido(m, eq); }
+// ¿Ya existe en el historial del cliente? Si se crea de nuevo recibe otro QR y pierde su historia (Carlos, 24-12-2026).
+// Solo avisa: en una obra con varios edificios puede haber dos «Tablero general» distintos.
+function normTag(x) { return String(sinApos(x) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function repetidos(m, eq) {
+  const k = normTag(eq.tablero.tag); if (!k || eq.estado === 'CERRADO' || eq.deHistorial || eq.esOtro === k || !m.historial) return [];
+  const usados = new Set(m.eqs.map((e) => e.tablero.codigoQr).filter(Boolean)), tipos = tiposDe(plantillaDe(m.plantilla));
+  return m.historial.tableros.filter((t) => normTag(t.TAG) === k && t.ULTIMA_MANT && !usados.has(t.CODIGO_QR) && (!tipos.length || tipos.indexOf(String(t.TIPO).toUpperCase()) >= 0));
+}
+function avisoRepetido(m, eq) {
+  const l = repetidos(m, eq); if (!l.length) return '';
+  return '<div class="aviso amb"><b>Ya existe un equipo con este nombre.</b> Si es el mismo, úsalo: así conserva su QR y sus mediciones anteriores.' +
+    l.map((t) => '<div class="fila" style="margin-top:8px"><button class="btn chico" onclick="usarHistorial(\'' + esc(t.CODIGO_QR) + '\')">Es este</button><span><b class="mono">' + esc(t.CODIGO_QR) + '</b> · ' + esc(sinApos(t.UBICACION) || 'sin ubicación') + ' · obra ' + esc(sinApos(t.ULTIMA_OBRA)) + ' · última ' + esc(sinApos(t.ULTIMA_MANT)) + '</span></div>').join('') +
+    '<div style="margin-top:8px"><button class="btn sec chico" onclick="esOtroEquipo()">Es otro equipo</button></div></div>';
+}
+async function usarHistorial(qr) {
+  const m = mantActual(), eq = eqActual(), h = datosHistorial(m, qr), t = eq.tablero;
+  Object.keys(h).forEach((k) => { if (k !== 'tag' && (t[k] === '' || t[k] == null)) t[k] = h[k]; });
+  t.codigoQr = qr; eq.deHistorial = true; eq.firmaEnviada = ''; await guardar(m, true); render(); // sin firma: el avance se vuelve a subir con este código
+}
+async function esOtroEquipo() { const m = mantActual(), eq = eqActual(); eq.esOtro = normTag(eq.tablero.tag); await guardar(m, true); render(); }
 function tomarGps() {
   if (!navigator.geolocation) { avisar('Este equipo no tiene GPS.'); return; }
   navigator.geolocation.getCurrentPosition((p) => { const v = p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6); $('inp-gps').value = v; datoEq('gps', v); },
@@ -1171,7 +1193,9 @@ function itemHtml(m, eq, it) {
       (est ? '<span class="sem ' + est + '">' + TXT_SEM[est] + '</span>' : '') + '</div>' +
       (it.LIMITE && CFG._lim[it.LIMITE] ? '<div class="ant">' + esc(textoLimite(String(it.LIMITE))) + '</div>' : '');
     const ant = eq.tablero.codigoQr && m.historial && m.historial.medicionesAnteriores[eq.tablero.codigoQr] && m.historial.medicionesAnteriores[eq.tablero.codigoQr][c];
-    if (ant) ctrl += '<div class="ant">Vez anterior: <b>' + esc(ant.VALOR) + ' ' + esc(it.UNIDAD || '') + '</b> (' + esc(sinApos(ant.FECHA)) + ')</div>';
+    const ini = ant && ant.INICIAL;
+    if (ini && String(ini.FECHA) !== String(ant.FECHA)) ctrl += '<div class="ant">Inicial: <b>' + esc(ini.VALOR) + ' ' + esc(it.UNIDAD || '') + '</b> (' + esc(dma(sinApos(ini.FECHA))) + ')</div>';
+    if (ant) ctrl += '<div class="ant">Vez anterior: <b>' + esc(ant.VALOR) + ' ' + esc(it.UNIDAD || '') + '</b> (' + esc(dma(sinApos(ant.FECHA))) + ')</div>';
   } else if (String(it.TIPO).indexOf('LISTA:') === 0) {
     const ops = String(it.TIPO).slice(6).split('|');
     ctrl = '<select onchange="valor(\'' + esc(c) + '\',this.value,true)"><option value="">Elegir…</option>' + ops.map((o) => '<option' + (o === r.v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
@@ -1397,7 +1421,7 @@ function pCierre(m, eq, pl) {
       (id ? miniatura(id) + '<div><button class="lnk" onclick="borrarFirma(\'' + tipo + '\')">Volver a firmar</button></div>'
         : '<canvas data-firma="' + tipo + '"></canvas><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="limpiarFirma(\'' + tipo + '\')">Limpiar</button><button class="btn chico" onclick="guardarFirma(\'' + tipo + '\')">Guardar firma</button></div>') + '</div>';
   };
-  return (its.length ? '<div class="card"><h3>Cierre del trabajo</h3>' + its.map((it) => itemHtml(m, eq, it)).join('') + '</div>' : '') +
+  return avisoRepetido(m, eq) + (its.length ? '<div class="card"><h3>Cierre del trabajo</h3>' + its.map((it) => itemHtml(m, eq, it)).join('') + '</div>' : '') +
     (esTab ? '<div class="card"><h3>Foto final</h3>' + fotoSlot(eq, 'FOTO_DESPUES', 'Abierto, después de limpiar *') + '</div>' : '') +
     '<div class="card"><h3>Hallazgos<span class="der">' + hs.length + '</span></h3>' + (hs.length ? hs.map((h) => '<div class="lista-item" style="cursor:default"><span class="chip ' + h.criticidad + '">' + h.criticidad + '</span><div style="flex:1;font-size:13px">' + esc(h.descripcion) +
       (h.recomendacion ? '<div class="s">→ ' + esc(h.recomendacion) + '</div>' : '') + '</div>' + (eq.fotosHall[h.clave] ? miniatura(eq.fotosHall[h.clave], 44) : '<span class="chip R">sin foto</span>') + '</div>').join('') : '<div class="nota">Sin observaciones.</div>') + '</div>' +
@@ -1811,7 +1835,7 @@ function etiquetaHtml(m, eq, chica) {
     '<b style="color:#CF4520">' + esc(cfg.EMPRESA_NOMBRE || 'SENERCOM Ltda.') + '</b>' +
     (chica ? '<span style="color:#374151">' + [fono, cfg.EMPRESA_WEB].filter(Boolean).map(esc).join(' · ') + '</span>'
            : '<span>' + esc(cfg.EMPRESA_LEMA || 'Mantenimiento eléctrico') + '</span><span style="color:#374151">' + [fono, cfg.EMPRESA_CORREO].filter(Boolean).map(esc).join(' · ') + (cfg.EMPRESA_WEB ? '<br>' + esc(cfg.EMPRESA_WEB) : '') + '</span>' +
-             '<span style="color:#6B7280;font-size:6.5pt">Escanee el QR: ficha e informe</span>') +
+             '<span style="color:#6B7280;font-size:6.5pt">Escanee el QR: fecha y técnico</span>') +
     '</div></div>';
 }
 // Pliego A4 para autoadhesivo de poliéster láser (hoja completa, se corta por las líneas):
@@ -1847,7 +1871,7 @@ function vEtiqueta() {
   const area = etiquetaHtml(m, eq, false) + etiquetaHtml(m, eq, true);
   return '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← volver</button></div><div class="card"><h3>Etiqueta QR ' + esc(delU(plantillaDe(m.plantilla))) + '</h3>' +
     (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO): Carlos lo confirma antes de imprimir.</div>') +
-    '<div class="imprimir">' + area + '</div><div class="nota" style="text-align:center">El QR abre la ficha del ' + esc(nombreUnidad(plantillaDe(m.plantilla))) + ' (TAG, última y próxima mantención) y, para contactos autorizados del cliente, el informe aprobado. En cada mantención se imprime una etiqueta nueva con su fecha: el código QR se mantiene.</div>' +
+    '<div class="imprimir">' + area + '</div><div class="nota" style="text-align:center">El QR abre la ficha del ' + esc(nombreUnidad(plantillaDe(m.plantilla))) + ' (TAG, fecha y técnico de la última mantención, y la próxima). El informe solo se abre con un correo @senercom.cl. En cada mantención se imprime una etiqueta nueva con su fecha: el código QR se mantiene.</div>' +
     '<div class="fila" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">' +
     '<button class="btn" onclick="imprimirEtiquetas(\'una\')">🖨 Imprimir esta etiqueta</button>' +
     '<button class="btn sec" onclick="imprimirEtiquetas(\'pliego\')">📄 Pliego A4 grandes (' + conQr + ', 8 por hoja)</button>' +
@@ -1893,11 +1917,42 @@ function vEtqPC() {
   return cab + obras + EP.lista.map((m) => {
     const ok = m.tableros.filter(etqSirve), todos = ok.length && ok.every((t) => EP.sel[t.id]);
     return '<div class="card"><h3>' + (m.folio ? '<span class="mono" style="color:var(--nar)">' + esc(m.folio) + '</span> · ' : '') + esc(m.obra) + ' · ' + esc(m.cliente) + '<span class="der">' + esc(dma(m.fecha)) + '</span></h3>' +
-      '<div class="fila">' + (m.aprobado ? '<span class="chip V">informe aprobado</span>' : '<span class="chip am">informe sin aprobar: el cliente aún no lo ve con el QR</span>') +
+      '<div class="fila">' + (m.aprobado ? '<span class="chip V">informe aprobado</span>' : '<span class="chip am">informe sin aprobar</span>') +
       (ok.length > 1 ? '<button class="lnk" onclick="etqTodos(\'' + esc(m.id) + '\',' + !todos + ')">' + (todos ? 'Quitar todos' : 'Elegir todos') + '</button>' : '') + '</div>' +
       m.tableros.map((t) => '<label class="lista-item" style="' + (etqSirve(t) ? '' : 'cursor:default;opacity:.65') + '"><input type="checkbox" style="width:auto" ' + (etqSirve(t) ? (EP.sel[t.id] ? 'checked ' : '') + 'onchange="etqMarcar(\'' + esc(t.id) + '\',this.checked)"' : 'disabled') + '><div><div class="t">' + esc(t.tag || '(sin TAG)') + '</div><div class="s mono">' + esc(t.codigoQr) + '</div></div>' +
         '<div class="d s">' + (!t.cerrado ? 'sin cerrar' : t.masNueva ? 'tiene una mantención más nueva (' + esc(dma(t.masNueva)) + ')' : '') + '</div></label>').join('') + '</div>';
   }).join('');
+}
+
+// ─── vista: evolución de un equipo entre mantenimientos (Carlos, 24-12-2026) ─
+let EV = { lista: null, det: null, err: '', q: '' };
+async function abrirEvo() { EV = { lista: null, det: null, err: '', q: '' }; ir('evo'); await cargarEvo(); }
+async function cargarEvo(qr) {
+  EV.err = ''; EV.det = null; EV.carga = true; if (vista === 'evo') render();
+  try { const d = await api('evolucion', qr ? { codigoQr: qr } : {}, true); if (qr) EV.det = d; else EV.lista = d.tableros; }
+  catch (e) { EV.err = e.sinSesion ? 'Inicia sesión con Google para ver la evolución.' : 'No se pudo cargar la evolución: ' + e.message; }
+  EV.carga = false; if (vista === 'evo') { render(); window.scrollTo(0, 0); }
+}
+function evoFilas() {
+  const k = normTag(EV.q);
+  return (EV.lista || []).filter((t) => !k || normTag(t.tag + t.cliente + t.obra + t.codigoQr + t.ubicacion).indexOf(k) >= 0).map((t) => '<div class="lista-item" onclick="cargarEvo(\'' + esc(t.codigoQr) + '\')"><div><div class="t">' + esc(t.tag || '(sin TAG)') + '</div><div class="s">' + esc(t.cliente) + ' · ' + esc(t.obra) + (t.ubicacion ? ' · ' + esc(t.ubicacion) : '') + ' · <span class="mono">' + esc(t.codigoQr) + '</span></div></div>' +
+    '<div class="d s">' + t.visitas + (t.visitas > 1 ? ' mantenimientos' : ' mantenimiento (inicial)') + '<br>último ' + esc(dma(t.ultima)) + '</div></div>').join('') || '<div class="nota">Sin resultados.</div>';
+}
+function vEvo() {
+  const err = EV.err ? '<div class="aviso err">' + esc(EV.err) + '</div>' : '', d = EV.det;
+  if (d) {
+    const n = d.visitas.length, chip = { Empeora: 'R', Mejora: 'V', Estable: 'V', Sube: 'am', Baja: 'am', Cambia: 'am' }, chH = { Sigue: 'R', Reaparece: 'R', Nuevo: 'am', 'No se verificó': 'am', 'Ya no se observa': 'V' };
+    const td = 'padding:8px 6px;border-top:1px solid #E5E7EB;', fondo = { A: 'background:#FEF3C7;', R: 'background:#FEE2E2;' };
+    return '<button class="lnk" style="margin-bottom:8px" onclick="EV.det=null;EV.lista?render():cargarEvo()">← Todos los equipos</button><div class="card"><h3>' + esc(d.ficha.tag) + '<span class="der mono">' + esc(d.ficha.codigoQr) + '</span></h3><div class="nota">' + esc(d.ficha.cliente) + ' · obra ' + esc(d.ficha.obra) + (d.ficha.ubicacion ? ' · ' + esc(d.ficha.ubicacion) : '') + '</div>' +
+      (n < 2 ? '<div class="aviso info">Este es su mantenimiento inicial. Desde el próximo se verá aquí cómo varía cada medición.</div>' : '') +
+      '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:right"><th style="text-align:left;padding:6px">Medición</th>' + d.visitas.map((v, i) => '<th style="padding:6px;white-space:nowrap">' + (i === 0 ? 'Inicial' : i === n - 1 ? 'Actual' : i === n - 2 ? 'Anterior' : '') + '<div class="nota mono">' + esc(dma(v.fecha)) + '<br>' + esc(v.folio) + '</div></th>').join('') + (n > 1 ? '<th style="padding:6px">Desde el inicial</th><th style="padding:6px;text-align:left">Lectura</th>' : '') + '</tr></thead><tbody>' +
+      d.filas.map((f) => '<tr style="text-align:right"><td style="' + td + 'text-align:left">' + esc(f.nombre) + (f.unidad ? ' <span class="nota">(' + esc(f.unidad) + ')</span>' : '') + '</td>' + f.valores.map((x) => '<td class="mono" style="' + td + (x && fondo[x.e] || '') + '">' + (x ? esc(x.v) : '—') + '</td>').join('') +
+        (n > 1 ? '<td class="mono" style="' + td + '">' + esc(f.variacion || '—') + '</td><td style="' + td + 'text-align:left">' + (chip[f.lectura] ? '<span class="chip ' + chip[f.lectura] + '">' + esc(f.lectura) + '</span>' : '<span class="nota">' + esc(f.lectura) + '</span>') + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
+      '<div class="nota" style="margin-top:8px">Fondo amarillo: revisar. Fondo rojo: fuera de rango. La corriente, la tensión y la temperatura dependen de la carga y del ambiente al momento de medir.</div></div>' +
+      (d.hallazgos.length ? '<div class="card"><h3>Hallazgos respecto de la visita anterior</h3>' + d.hallazgos.map((h) => '<div class="lista-item" style="cursor:default"><div><div style="font-size:13.5px">' + esc(h.item) + ' · ' + esc(h.texto) + '</div><div class="s">desde ' + esc(dma(h.desde)) + (h.casos > 1 || h.antes > 1 ? ' · ' + h.antes + ' antes, ' + h.casos + ' ahora' : '') + '</div></div><div class="d"><span class="chip ' + chH[h.estado] + '">' + esc(h.estado) + '</span></div></div>').join('') + '</div>' : '');
+  }
+  return '<div class="card"><h3>📈 Evolución de los equipos<span class="der"><button class="lnk" onclick="cargarEvo()">actualizar</button></span></h3><div class="nota">Compara las mediciones y los hallazgos de cada equipo entre sus mantenimientos cerrados: inicial, anteriores y actual.</div>' + err +
+    (EV.lista ? '<input style="margin:10px 0" placeholder="Buscar por equipo, cliente, obra o código TB-" value="' + esc(EV.q) + '" oninput="EV.q=this.value;$(\'evo-lista\').innerHTML=evoFilas()"><div id="evo-lista">' + evoFilas() + '</div>' : EV.carga ? '<div class="nota" style="margin-top:10px">Cargando…</div>' : '') + '</div>';
 }
 
 // ─── vista: agenda de próximas mantenciones (todos los tipos) ─
@@ -2025,12 +2080,11 @@ async function fichaPublica(codigo) {
   const c = d.contacto || {};
   $('main').innerHTML = '<div class="card" style="max-width:460px;margin:20px auto"><h3>Ficha del tablero<span class="der mono">' + esc(codigo) + '</span></h3>' +
     (d.ok ? '<div style="font-size:20px;font-weight:700;color:var(--teal)">' + esc(d.tag) + '</div><div class="nota">' + esc(d.nombre) + '</div>' +
-      '<table style="margin-top:12px"><tr><td>Última mantención</td><td><b>' + esc(d.ultimaMantencion || '—') + '</b>' + (d.folio ? ' <span class="mono">· ' + esc(d.folio) + '</span>' : '') + '</td></tr><tr><td>Resultado</td><td><b>' + esc(d.resultado || '—') + '</b></td></tr><tr><td>Próxima mantención</td><td><b>' + esc(d.proximaMantencion || '—') + '</b></td></tr></table>'
+      '<table style="margin-top:12px"><tr><td>Última mantención</td><td><b>' + esc(d.ultimaMantencion || '—') + '</b>' + (d.folio ? ' <span class="mono">· ' + esc(d.folio) + '</span>' : '') + '</td></tr><tr><td>Realizada por</td><td><b>' + esc(d.tecnicos || '—') + '</b></td></tr><tr><td>Próxima mantención</td><td><b>' + esc(d.proximaMantencion || '—') + '</b></td></tr></table>'
       : '<div class="aviso amb">' + esc(d.error || 'Tablero no registrado.') + '</div>') +
-    (d.ok ? '<div id="qr-inf" style="margin-top:16px;border-top:1px solid #E5E7EB;padding-top:12px"><b style="color:var(--teal)">Ver informe de mantenimiento</b>' +
-      '<div class="nota">Solo para contactos autorizados del cliente. Te enviaremos un código a tu correo.</div>' +
-      '<input id="qr-correo" type="email" placeholder="tu correo" style="margin-top:8px" autocomplete="email">' +
-      '<button class="btn" style="margin-top:8px" onclick="qrPedir(this,\'' + esc(codigo) + '\')">Enviar código</button><div id="qr-msg"></div></div>' : '') +
+    (d.ok ? '<div id="qr-inf" style="margin-top:16px;border-top:1px solid #E5E7EB;padding-top:12px"><details><summary class="nota" style="cursor:pointer">Personal de SENERCOM</summary><div class="nota" style="margin-top:8px">El informe se abre solo con un correo @senercom.cl: te enviaremos un código.</div>' +
+      '<input id="qr-correo" type="email" placeholder="nombre@senercom.cl" style="margin-top:8px" autocomplete="email">' +
+      '<button class="btn" style="margin-top:8px" onclick="qrPedir(this,\'' + esc(codigo) + '\')">Enviar código</button><div id="qr-msg"></div></details></div>' : '') +
     '<div class="nota" style="margin-top:14px">Mantenido por <b>' + esc(c.empresa || 'SENERCOM Ltda.') + '</b><br>' + [c.telefono, c.correo, c.web].filter(Boolean).map(esc).join(' · ') + '</div></div>';
 }
 // Acceso al informe desde el QR: código de un solo uso al correo autorizado (sin sesión Google).
