@@ -90,6 +90,9 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
 .item .cod{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gt);min-width:38px;padding-top:2px}
 .item .ctrl{margin:8px 0 0 46px}
 @media(max-width:520px){.item .ctrl{margin-left:0}}
+.grp{border:1px solid var(--gb);border-radius:8px;padding:10px 12px;margin:8px 0}.grp.nuevo{background:var(--gf)}.grp-t{color:var(--teal);font-size:14px;margin-bottom:2px}
+.grp-f{display:flex;flex-wrap:wrap;gap:8px}.grp-f label{font-size:12px;color:var(--gt);display:flex;flex-direction:column;gap:3px}.grp .fila label{display:inline-flex;align-items:center;gap:5px}.grp .fila input[type=checkbox]{width:auto}
+.dsp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--gb);padding:7px 0;margin-top:7px}.dsp>input{width:64px}.dsp .sna{flex:1;min-width:200px}.dsp-mas{flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px}.dsp-mas select{width:88px}
 .sna{display:flex;gap:6px}
 .sna button{flex:1;max-width:90px;border:1px solid #D1D5DB;background:#fff;border-radius:18px;padding:8px 0;font:inherit;font-weight:600;font-size:13px;color:var(--gt);cursor:pointer}
 .sna button.on-SI{background:var(--verde);border-color:var(--verde);color:#fff}
@@ -297,6 +300,7 @@ let vista = 'inicio', act = { mantId: null, eqId: null, paso: 'seg' };
 let pila = [];
 let token = null, tokenVence = 0, correo = '';
 let sincronizando = false, colaError = '', ultimoRed = '';
+let colaMalos = {}; // mantId → error: un mantenimiento rechazado no detiene los envíos de los demás (24-12-2026)
 let ARCH = {};             // caché en memoria de archivos (id → registro)
 let fotoDestino = null;    // a qué casilla va la foto que se está tomando
 let editMant = null;       // borrador de la cabecera en edición
@@ -627,7 +631,7 @@ async function payloadEq(m, eq, cerrado) {
       resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: filas.length + ' diferenciales probados, ' + filas.filter((d) => estadoDif(d) === 'R').length + ' con falla', obs: r.o || '' });
       filas.forEach((d, i) => { if (d.t !== '' && d.t != null) meds.push({ item: (c + '-' + (i + 1)).slice(0, 20), valor: d.t, unidad: 'ms', estado: estadoDif(d), limite: 'L17' }); });
     } else if (it.TIPO === 'TABLA_DISPOSITIVOS') {
-      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: (eq.disp || []).length + ' dispositivos probados', obs: r.o || '' });
+      resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: txtDisp(eq), obs: r.o || '' });
     } else if (it.TIPO === 'TABLA_MUESTRAS') {
       resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: (eq.muestras || []).length + ' muestras', obs: r.o || '' });
     } else resp.push({ seccion: it.SECCION, item: c, respuesta: '', valor: r.v == null ? '' : r.v, obs: r.o || '' });
@@ -641,9 +645,14 @@ async function payloadEq(m, eq, cerrado) {
   return { id: eq.id, mantId: m.id, n: eq.n, cerrado: !!cerrado, tablero: eq.tablero, respuestas: resp, mediciones: meds, hallazgos: hs,
     horasMateriales: eq.horas, dispositivos: eq.disp, muestrasTierra: eq.muestras, pdfUrl: pdf && pdf.url ? pdf.url : '' };
 }
+// Un envío nunca se descarta en silencio: si no está en la memoria de esta pestaña, se busca en lo guardado (Corcoran, 23-12-2026).
 async function enviar(q) {
-  const m = MANTS.find((x) => x.id === q.mantId);
-  if (!m) return;
+  let m = MANTS.find((x) => x.id === q.mantId);
+  if (!m) { m = await dbGet('mants', q.mantId); if (!m) return; MANTS.push(m); }
+  const eqId = q.tipo === 'eq' ? q.id : q.tipo === 'arch' ? q.eqId : '';
+  if (eqId && !m.eqs.some((e) => e.id === eqId)) { const g = await dbGet('mants', q.mantId), e2 = g && g.eqs.find((e) => e.id === eqId); if (e2) m.eqs.push(e2); }
+  // Una foto necesita su tablero ya registrado: si aún no ha subido, primero va el tablero.
+  if (q.tipo === 'arch') { const e = m.eqs.find((x) => x.id === eqId); if (e && !e.subido && e.tablero.tag && e.tablero.tipo) await enviar({ tipo: 'eq', id: e.id, mantId: m.id, cerrado: false }); }
   if (q.tipo === 'mant') {
     const d = await api('guardarMantenimiento', payloadMant(m));
     m.carpetaUrl = d.carpetaUrl; m.carpeta = d.carpeta; m.subido = true; if (d.folio) m.folio = d.folio;
@@ -662,26 +671,55 @@ async function enviar(q) {
 }
 async function sincronizar(manual) {
   if (sincronizando) return;
-  if (colaError && !manual) return;
+  if (manual) colaMalos = {};
   await refrescarCola();
-  if (!COLA.length) { colaError = ''; pintarEstado(); return; }
+  if (!COLA.length) { colaError = ''; colaMalos = {}; pintarEstado(); return; }
+  if (!COLA.some((q) => !colaMalos[q.mantId])) return;
   if (!window.__MOCK__ && !navigator.onLine) { pintarEstado(); return; }
   if (!token || Date.now() > tokenVence) { if (manual) iniciarSesionParaSubir(); pintarEstado(); return; }
-  sincronizando = true; colaError = ''; ultimoRed = ''; pintarEstado();
+  sincronizando = true; ultimoRed = ''; if (manual) colaError = ''; pintarEstado();
   try {
     while (true) {
-      const cola = await dbAll('cola'); if (!cola.length) break;
-      await enviar(cola[0]);
-      await dbDel('cola', cola[0].k);
+      const q = (await dbAll('cola')).find((x) => !colaMalos[x.mantId]); if (!q) break;
+      try { await enviar(q); }
+      catch (e) {
+        if (e.red || e.sinSesion || !token) throw e; // sin señal o sin sesión: se detiene todo
+        colaMalos[q.mantId] = e.message; continue; // queda en la cola y se sigue con los otros mantenimientos
+      }
+      await dbDel('cola', q.k);
       await refrescarCola();
     }
   } catch (e) {
     if (e.red) ultimoRed = e.message; else if (!e.sinSesion) colaError = e.message;
   } finally {
-    sincronizando = false; await refrescarCola();
+    sincronizando = false;
+    const malos = Object.keys(colaMalos).map((id) => { const m = MANTS.find((x) => x.id === id); return (m ? m.obra + ' · ' + m.cliente + ': ' : '') + colaMalos[id]; });
+    if (malos.length) colaError = malos.join(' — ');
+    await refrescarCola();
     if (['inicio', 'mant', 'sync'].indexOf(vista) >= 0) render();
     else if (vista === 'eq' && !COLA.length) pintarEstado();
   }
+}
+// Al abrir: los tableros que nunca llegaron (o cuyo cierre no llegó) y no están en la cola se ponen de nuevo.
+async function rescatarSinSubir() {
+  for (const m of MANTS) for (const eq of m.eqs) {
+    if (!eq.tablero.tag || !eq.tablero.tipo) continue;
+    const cer = eq.estado === 'CERRADO';
+    if (cer ? eq.subido === 'CERRADO' : !!eq.subido) continue;
+    if (COLA.some((q) => q.tipo === 'eq' && q.id === eq.id && !!q.cerrado === cer)) continue;
+    if (!m.subido) await encolar({ tipo: 'mant', id: m.id, mantId: m.id });
+    if (!eq.subido) await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: false });
+    await encolarArchivosDe(m, eq, false);
+    if (cer) { await encolar({ tipo: 'eq', id: eq.id, mantId: m.id, cerrado: true }); if (eq.pdfArch) await encolar({ tipo: 'arch', id: eq.pdfArch, mantId: m.id, eqId: eq.id }); }
+  }
+}
+// Una sola pestaña a la vez: dos pestañas se pisan los datos y la cola.
+function unaPestana() {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((ok) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 2000); // al recargar, la anterior tarda un momento en soltar
+    navigator.locks.request('mant-tec-abierta', { signal: c.signal }, () => { clearTimeout(t); ok(true); return new Promise(() => {}); }).catch(() => ok(false));
+  });
 }
 function iniciarSesionParaSubir() {
   if (window.__MOCK__) { token = 'MOCK'; tokenVence = Date.now() + 3600e3; sincronizar(true); return; }
@@ -701,7 +739,7 @@ function pintarEstado() {
 }
 window.addEventListener('online', () => { pintarEstado(); sincronizar(); });
 window.addEventListener('offline', pintarEstado);
-setInterval(async () => { await autoAvance(); if (COLA.length && !colaError) sincronizar(); }, 60000);
+setInterval(async () => { await autoAvance(); if (COLA.length) sincronizar(); }, 60000);
 // ─── subida automática del avance (Carlos, 18-12-2026: en Corcoran los tableros quedaron solo en el teléfono) ───
 // Cada minuto revisa los tableros en curso con TAG y tipo: si cambiaron desde el último envío, los pone en la cola
 // (checklist + fotos). La cola los sube cuando hay señal y sesión. No hace falta presionar «Subir avance».
@@ -734,10 +772,11 @@ function avisoPendiente(mantId) {
   const n = COLA.filter((q) => !mantId || q.mantId === mantId).length;
   if (!n) return '';
   const sesion = token && Date.now() < tokenVence;
-  const motivo = colaError ? 'El servidor rechazó un envío: ' + esc(colaError) :
+  const errAqui = mantId ? (colaMalos[mantId] || (Object.keys(colaMalos).length ? '' : colaError)) : colaError;
+  const motivo = errAqui ? 'El servidor rechazó un envío: ' + esc(errAqui) :
     !window.__MOCK__ && !navigator.onLine ? 'Sin señal: se sube solo al volver la señal.' :
     !sesion ? '<b>La sesión de Google venció:</b> presiona «Subir ahora» e inicia sesión.' : sincronizando ? 'Subiendo…' : 'Se suben en un momento.';
-  return '<div class="aviso ' + (colaError || !sesion ? 'err' : 'amb') + '"><b>⚠ ' + n + ' envío' + (n > 1 ? 's' : '') + (mantId ? ' de este mantenimiento' : '') + ' aún no llega' + (n > 1 ? 'n' : '') + ' a Drive.</b> ' + motivo +
+  return '<div class="aviso ' + (errAqui || !sesion ? 'err' : 'amb') + '"><b>⚠ ' + n + ' envío' + (n > 1 ? 's' : '') + (mantId ? ' de este mantenimiento' : '') + ' aún no llega' + (n > 1 ? 'n' : '') + ' a Drive.</b> ' + motivo +
     ' No borres la app ni los datos del navegador hasta que diga «Todo subido».<div class="fila" style="margin-top:8px"><button class="btn chico" onclick="sincronizar(true)"' + (sincronizando ? ' disabled' : '') + '>Subir ahora</button></div></div>';
 }
 
@@ -1185,25 +1224,122 @@ function tablaDif(eq, c) {
     '<div class="ant">' + esc(textoLimite('L17')) + '</div>';
 }
 function dif(c, i, k, v, refrescar) { const eq = eqActual(); eq.dif[c][i][k] = v; guardar(mantActual()); if (refrescar) refrescarItem(c); }
-// dispositivos (incendio y CCTV)
+// dispositivos por grupo (incendio y CCTV): un grupo = lazo/zona + tipo + ubicación. Cada dispositivo conserva su fila (Carlos, 24-12-2026)
+const DISP_SENSOR = ['DH', 'DT', 'DL'], DISP_MAX = 1000; // el servidor guarda hasta 1.000 por equipo
+let gruposAbiertos = {};
+function txtDisp(eq) { const r = resumenDisp(eq.disp); return r.probados + ' probados de ' + r.total + ' · ' + r.mal + ' con falla · ' + r.np + ' no probados'; }
+function itemDisp() { return itemsDe(plantillaDe(mantActual().plantilla)).find((x) => x.TIPO === 'TABLA_DISPOSITIVOS'); }
+// MAL: con falla · NP: no probado (ambas en N/A) · BIEN · '' sin marcar
+function estDisp(d) {
+  const a = d.actuacion, s = d.senalizacion;
+  if (a === 'MAL' || s === 'MAL') return 'MAL';
+  if (a === 'NA' && s === 'NA') return 'NP';
+  return a && s ? 'BIEN' : '';
+}
+function resumenDisp(lista) {
+  const r = { total: 0, bien: 0, mal: 0, np: 0, sin: 0 };
+  (lista || []).forEach((d) => { r.total++; r[{ MAL: 'mal', NP: 'np', BIEN: 'bien', '': 'sin' }[estDisp(d)]]++; });
+  r.probados = r.bien + r.mal; return r;
+}
+function gruposDisp(eq) {
+  const g = [], ix = {};
+  (eq.disp || []).forEach((d, i) => {
+    const k = [d.lazoZona, d.tipo, d.ubicacion].map((x) => String(x || '').trim().toUpperCase()).join('|');
+    if (!ix[k]) { ix[k] = { k: k, lazo: d.lazoZona || '', tipo: d.tipo || '', ubic: d.ubicacion || '', filas: [] }; g.push(ix[k]); }
+    ix[k].filas.push({ d: d, i: i });
+  });
+  return g;
+}
+// «40 al 43, 50» a partir de los números de las filas
+function rangoDisp(ds) {
+  const n = ds.map((d) => String(d.dispositivo || '').trim() || 's/n'), out = [];
+  for (let i = 0; i < n.length; i++) {
+    let j = i; while (j + 1 < n.length && /^\d+$/.test(n[j]) && /^\d+$/.test(n[j + 1]) && Number(n[j + 1]) === Number(n[j]) + 1) j++;
+    out.push(j - i > 1 ? n[i] + ' al ' + n[j] : n.slice(i, j + 1).join(', ')); i = j;
+  }
+  return out.join(', ');
+}
+// % de sensores probados: contra la cantidad declarada en MEDICIONES (IM11, IM12, IM13) o la cargada, la mayor; en CCTV, contra lo cargado
+function coberturaDisp(m, eq) {
+  const pl = plantillaDe(m.plantilla); if (pl.unidad !== 'CENTRAL') return null;
+  const num = (c) => Number(String((eq.resp[c] || {}).v || '').replace(',', '.')) || 0;
+  const sens = (eq.disp || []).filter((d) => DISP_SENSOR.indexOf(d.tipo) >= 0), r = resumenDisp(sens);
+  const decl = num('IM11') + num('IM12') + num('IM13'), base = Math.max(decl, r.total); // si hay más cargados que declarados, manda lo cargado
+  const pide = Number((String((eq.resp.ID01 || {}).v || '').match(/\((\d+) %/) || [])[1]) || 0;
+  const pct = base ? Math.min(100, Math.floor(r.probados * 100 / base)) : 0;
+  const av = [];
+  if (decl && r.total > decl) av.push('Hay ' + r.total + ' sensores cargados y en Mediciones declaraste ' + decl + '. Revisa las cantidades.');
+  if (pide && pct < pide) av.push('Declaraste revisión del ' + pide + ' % y van ' + r.probados + ' de ' + base + ' sensores probados (' + pct + ' %).');
+  return { pct: pct, base: base, probados: r.probados, decl: decl, pide: pide, avisos: av };
+}
 function tablaDisp(m, eq, c) {
   const pl = plantillaDe(m.plantilla), tipos = TIPOS_DISP[pl.unidad] || TIPOS_DISP.CENTRAL, col = COLS_DISP[pl.unidad] || COLS_DISP.CENTRAL;
-  const bm = (i, k, v) => '<select style="width:78px" onchange="disp(' + i + ',\'' + k + '\',this.value,true)"><option value="">—</option>' + ['BIEN', 'MAL', 'NA'].map((o) => '<option' + (v === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
-  const filas = eq.disp || [];
-  const mal = filas.filter((d) => d.actuacion === 'MAL' || d.senalizacion === 'MAL').length;
-  return '<div class="tabla-scroll"><table><tr><th>#</th><th>Dispositivo</th><th>Tipo</th><th>' + col.lazo + '</th><th>Ubicación</th><th>' + col.prueba + '</th><th>' + col.act + '</th><th>' + col.sen + '</th><th>' + col.lim + '</th><th>Obs.</th><th></th></tr>' +
-    filas.map((d, i) => '<tr><td class="mono">' + (i + 1) + '</td>' +
-      '<td><input value="' + esc(d.dispositivo || '') + '" style="width:90px" oninput="disp(' + i + ',\'dispositivo\',this.value)"></td>' +
-      '<td><select style="width:80px" onchange="disp(' + i + ',\'tipo\',this.value)">' + tipos.map((t) => '<option value="' + t[0] + '"' + (d.tipo === t[0] ? ' selected' : '') + ' title="' + esc(t[1]) + '">' + t[0] + '</option>').join('') + '</select></td>' +
-      '<td><input value="' + esc(d.lazoZona || '') + '" style="width:70px" oninput="disp(' + i + ',\'lazoZona\',this.value)"></td>' +
-      '<td><input value="' + esc(d.ubicacion || '') + '" style="width:120px" oninput="disp(' + i + ',\'ubicacion\',this.value)"></td>' +
-      '<td><input value="' + esc(d.prueba || '') + '" style="width:80px" oninput="disp(' + i + ',\'prueba\',this.value)"></td>' +
-      '<td>' + bm(i, 'actuacion', d.actuacion) + '</td><td>' + bm(i, 'senalizacion', d.senalizacion) + '</td>' +
-      '<td><input type="checkbox" ' + (d.limpieza ? 'checked' : '') + ' onchange="disp(' + i + ',\'limpieza\',this.checked)"></td>' +
-      '<td><input value="' + esc(d.obs || '') + '" style="width:110px" oninput="disp(' + i + ',\'obs\',this.value)"></td>' +
-      '<td><button class="lnk" onclick="quitarFila(\'disp\',\'' + esc(c) + '\',' + i + ')">✕</button></td></tr>').join('') +
-    '</table></div><div class="fila" style="margin-top:6px"><button class="btn sec chico" onclick="agregarFila(\'disp\',\'' + esc(c) + '\')">＋ Dispositivo</button>' +
-    '<span class="nota">' + filas.length + ' probados' + (mal ? ' · <b style="color:var(--rojo)">' + mal + ' con falla</b>' : '') + ' · Tipos: ' + tipos.map((t) => t[0] + ' ' + t[1].toLowerCase()).join(', ') + '</span></div>';
+  const t = resumenDisp(eq.disp), cob = coberturaDisp(m, eq), q = "'" + esc(c) + "'";
+  const chips = (r) => '<span class="chip V">' + r.bien + ' bien</span> ' + (r.mal ? '<span class="chip R">' + r.mal + ' con falla</span> ' : '') + (r.np ? '<span class="chip">' + r.np + ' no probado' + (r.np > 1 ? 's' : '') + '</span> ' : '') + (r.sin ? '<span class="chip am">' + r.sin + ' sin marcar</span>' : '');
+  const nomTipo = (x) => (tipos.find((y) => y[0] === x) || [x, x])[1];
+  const sel = (i, k, v) => '<select onchange="disp(' + i + ',\'' + k + '\',this.value,true)"><option value="">—</option>' + ['BIEN', 'MAL', 'NA'].map((o) => '<option' + (v === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+  const fila = (f) => {
+    const d = f.d, i = f.i, e = estDisp(d), b = (k, txt, on) => '<button class="' + (e === k ? 'on-' + on : '') + '" onclick="marcarDisp(' + i + ',\'' + k + '\')">' + txt + '</button>';
+    return '<div class="dsp"><input class="mono" aria-label="Número" value="' + esc(d.dispositivo || '') + '" oninput="disp(' + i + ',\'dispositivo\',this.value)">' +
+      '<div class="sna">' + b('BIEN', 'Bien', 'SI') + b('MAL', 'Falla', 'NO') + b('NP', 'No prob.', 'NA') + '</div>' +
+      '<button class="lnk" aria-label="Quitar" onclick="quitarFila(\'disp\',' + q + ',' + i + ')">✕</button>' +
+      (e === 'MAL' ? '<div class="dsp-mas"><label>' + col.act + ' ' + sel(i, 'actuacion', d.actuacion) + '</label><label>' + col.sen + ' ' + sel(i, 'senalizacion', d.senalizacion) + '</label></div>' : '') +
+      (e === 'MAL' || e === 'NP' || d.obs ? '<div class="dsp-mas"><input placeholder="' + (e === 'NP' ? 'motivo (sin acceso, zona ocupada…)' : 'qué falla') + '" value="' + esc(d.obs || '') + '" oninput="disp(' + i + ',\'obs\',this.value)"></div>' : '') + '</div>';
+  };
+  const grupos = gruposDisp(eq).map((g, n) => {
+    const r = resumenDisp(g.filas.map((f) => f.d)), ab = !!gruposAbiertos[eq.id + g.k], limpio = g.filas.every((f) => f.d.limpieza);
+    return '<div class="grp"><div class="grp-t"><b>' + esc(nomTipo(g.tipo)) + '</b> · ' + esc(col.lazo.toLowerCase()) + ' ' + esc(g.lazo || '—') + (g.ubic ? ' · ' + esc(g.ubic) : '') + '</div>' +
+      '<div class="nota">' + g.filas.length + ' dispositivo' + (g.filas.length > 1 ? 's' : '') + ': <span class="mono">' + esc(rangoDisp(g.filas.map((f) => f.d))) + '</span></div><div style="margin:4px 0 8px">' + chips(r) + '</div>' +
+      '<div class="fila">' + (r.sin ? '<button class="btn chico" onclick="grupoBien(' + n + ')">✓ Los demás: BIEN</button>' : '') +
+      '<button class="btn sec chico" onclick="abrirGrupo(' + n + ')">' + (ab ? 'Ocultar lista' : 'Marcar fallas') + '</button>' +
+      '<label class="nota"><input type="checkbox" ' + (limpio ? 'checked' : '') + ' onchange="grupoLimpio(' + n + ',this.checked)"> ' + col.lim + '</label>' +
+      '<button class="lnk" onclick="quitarGrupo(' + n + ')">Quitar grupo</button></div>' + (ab ? g.filas.map(fila).join('') : '') + '</div>';
+  }).join('');
+  const f = (id, txt, w, ph, num) => '<label>' + txt + '<input id="g-' + id + '" ' + (num ? 'inputmode="numeric" ' : '') + 'placeholder="' + ph + '" style="width:' + w + '"></label>';
+  return (t.total ? '<div style="margin-bottom:8px"><b>' + t.probados + ' probados de ' + t.total + ' cargados</b> ' + chips(t) + '</div>' : '') +
+    (cob && t.total ? '<div class="nota">Sensores (humo, térmicos y lineales): ' + cob.probados + ' de ' + cob.base + (cob.decl && cob.decl === cob.base ? ' declarados' : ' cargados') + ' = <b>' + cob.pct + ' %</b></div>' + cob.avisos.map((a) => '<div class="aviso amb">⚠ ' + esc(a) + '</div>').join('') : '') +
+    grupos + '<div class="grp nuevo"><div class="grp-t"><b>Agregar un grupo</b></div><div class="grp-f">' +
+    '<label>Tipo<select id="g-tipo">' + tipos.map((x) => '<option value="' + x[0] + '">' + esc(x[1]) + '</option>').join('') + '</select></label>' +
+    f('lazo', col.lazo, '90px', '1') + f('ubic', 'Ubicación', '170px', 'Piso 2, pasillo') + f('desde', 'Del N°', '80px', '40', 1) + f('hasta', 'Al N°', '80px', '65', 1) + f('prueba', col.prueba, '110px', pl.unidad === 'CENTRAL' ? 'Humo' : '') +
+    '</div><div id="g-err"></div><button class="btn chico" style="margin-top:8px" onclick="agregarGrupo()">＋ Agregar grupo</button><div class="nota" style="margin-top:4px">Para un solo dispositivo, deja vacío «Al N°».</div></div>';
+}
+function cambioDisp() { guardar(mantActual()); refrescarItem(String(itemDisp().ITEM)); }
+function agregarGrupo() {
+  const eq = eqActual(), v = (id) => $('g-' + id).value.trim(), err = (t) => { $('g-err').innerHTML = '<div class="aviso err">' + esc(t) + '</div>'; };
+  const de = v('desde'), al = v('hasta') || de, lazo = v('lazo'), tipo = v('tipo'); eq.disp = eq.disp || [];
+  if (!de) return err('Escribe el número del dispositivo.');
+  let nums = [de];
+  if (al !== de) {
+    if (!/^\d+$/.test(de) || !/^\d+$/.test(al)) return err('Para un rango usa solo números, por ejemplo del 40 al 65.');
+    if (Number(al) < Number(de)) return err('El número final es menor que el inicial.');
+    if (Number(al) - Number(de) >= DISP_MAX) return err('El rango es demasiado grande (máximo ' + DISP_MAX + ' por equipo).');
+    nums = []; for (let i = Number(de); i <= Number(al); i++) nums.push(String(i).padStart(de.length, '0'));
+  }
+  const clave = (l, n) => String(l || '').trim().toUpperCase() + '|' + (/^\d+$/.test(String(n).trim()) ? Number(n) : String(n).trim().toUpperCase());
+  const ya = new Set(eq.disp.map((d) => clave(d.lazoZona, d.dispositivo))), rep = nums.filter((n) => ya.has(clave(lazo, n)));
+  if (rep.length) return err('Ya están cargados en ese lazo o zona: ' + rep.slice(0, 12).join(', ') + (rep.length > 12 ? '…' : '') + '. No se agregó nada.');
+  if (eq.disp.length + nums.length > DISP_MAX) return err('Se superan los ' + DISP_MAX + ' dispositivos por equipo.');
+  nums.forEach((n) => eq.disp.push({ dispositivo: n, tipo: tipo, lazoZona: lazo, ubicacion: v('ubic'), prueba: v('prueba'), actuacion: '', senalizacion: '', limpieza: false, obs: '' }));
+  cambioDisp();
+}
+function marcarDisp(i, e) {
+  const d = eqActual().disp[i], x = { BIEN: ['BIEN', 'BIEN'], MAL: ['MAL', d.senalizacion === 'NA' ? '' : d.senalizacion], NP: ['NA', 'NA'] }[e];
+  if (estDisp(d) === e) { d.actuacion = ''; d.senalizacion = ''; } else { d.actuacion = x[0]; d.senalizacion = x[1]; }
+  cambioDisp();
+}
+function grupoBien(n) { gruposDisp(eqActual())[n].filas.forEach((f) => { if (!estDisp(f.d)) { f.d.actuacion = f.d.actuacion || 'BIEN'; f.d.senalizacion = f.d.senalizacion || 'BIEN'; } }); cambioDisp(); }
+function grupoLimpio(n, v) { gruposDisp(eqActual())[n].filas.forEach((f) => { f.d.limpieza = v; }); cambioDisp(); }
+function abrirGrupo(n) { const eq = eqActual(), k = eq.id + gruposDisp(eq)[n].k; gruposAbiertos[k] = !gruposAbiertos[k]; refrescarItem(String(itemDisp().ITEM)); }
+function quitarGrupo(n) {
+  const eq = eqActual(), g = gruposDisp(eq)[n];
+  if (!confirm('¿Quitar este grupo de ' + g.filas.length + ' dispositivo(s) y lo marcado en él?')) return;
+  quitarDisp(eq, g.filas.map((f) => f.i)); cambioDisp();
+}
+// Las fotos de las fallas van por posición: al quitar filas se corren con su dispositivo.
+function quitarDisp(eq, idx) {
+  const c = String(itemDisp().ITEM), fuera = new Set(idx), fotos = {}; let n = 0;
+  eq.disp.forEach((d, i) => { const a = c + '-' + (i + 1); if (!fuera.has(i)) { n++; if (eq.fotosHall[a]) fotos[c + '-' + n] = eq.fotosHall[a]; } delete eq.fotosHall[a]; });
+  Object.assign(eq.fotosHall, fotos); eq.disp = eq.disp.filter((d, i) => !fuera.has(i));
 }
 function disp(i, k, v, refrescar) { const eq = eqActual(); eq.disp[i][k] = v; guardar(mantActual()); if (refrescar) { const it = itemsDe(plantillaDe(mantActual().plantilla)).find((x) => x.TIPO === 'TABLA_DISPOSITIVOS'); refrescarItem(String(it.ITEM)); } }
 // muestras de malla de tierra
@@ -1242,7 +1378,7 @@ function agregarFila(tipo, c) {
 function quitarFila(tipo, c, i) {
   const eq = eqActual();
   if (!confirm('¿Quitar la fila ' + (i + 1) + '?')) return;
-  if (tipo === 'dif') eq.dif[c].splice(i, 1); else if (tipo === 'disp') eq.disp.splice(i, 1); else { eq.muestras.splice(i, 1); eq.muestras.forEach((x, j) => { x.n = j + 1; }); }
+  if (tipo === 'dif') eq.dif[c].splice(i, 1); else if (tipo === 'disp') quitarDisp(eq, [i]); else { eq.muestras.splice(i, 1); eq.muestras.forEach((x, j) => { x.n = j + 1; }); }
   guardar(mantActual()); refrescarItem(c);
 }
 
@@ -1305,6 +1441,7 @@ function faltantes(m, eq) {
   its.forEach((it) => {
     const r = eq.resp[it.ITEM] || {};
     if ((it.TIPO === 'SNA' || String(it.TIPO).indexOf('LISTA:') === 0 || ['TABLA_DISPOSITIVOS', 'TABLA_MUESTRAS'].indexOf(it.TIPO) >= 0) && !respondido(eq, it)) f.push('Sin responder: ' + it.ITEM + ' ' + it.TEXTO);
+    if (it.TIPO === 'TABLA_DISPOSITIVOS') { const sm = resumenDisp(eq.disp).sin; if (sm) f.push('Hay ' + sm + ' dispositivo(s) sin marcar: bien, con falla o no probado (' + it.ITEM + ').'); }
     if (it.TIPO === 'DIF' && !respondido(eq, it)) f.push('Diferenciales: agrega las pruebas o marca «No hay diferenciales» (' + it.ITEM + ').');
     if (String(it.OBS_OBLIGATORIA).toUpperCase() === 'SI' && r.r && r.r !== 'NA' && !r.o) f.push('Falta la observación obligatoria de ' + it.ITEM + '.');
   });
@@ -1330,7 +1467,8 @@ async function cerrarEq(btn) {
   const m = mantActual(), eq = eqActual();
   const f = faltantes(m, eq);
   if (f.length) { $('cierre-err').innerHTML = '<div class="aviso err"><b>No se puede cerrar todavía:</b><br>' + f.slice(0, 15).map(esc).join('<br>') + (f.length > 15 ? '<br>… y ' + (f.length - 15) + ' más' : '') + '</div>'; return; }
-  if (!confirm('¿Cerrar ' + esteU(plantillaDe(m.plantilla)) + '? Después no se puede editar en la app.')) return;
+  const cob = coberturaDisp(m, eq), avs = cob ? cob.avisos.join('\n') : '';
+  if (!confirm((avs ? '⚠ ' + avs + '\n\n' : '') + '¿Cerrar ' + esteU(plantillaDe(m.plantilla)) + '? Después no se puede editar en la app.')) return;
   btn.disabled = true; cargando(true, 'Generando PDF…');
   try {
     eq.estado = 'CERRADO'; eq.cerradoEn = new Date().toLocaleString('es-CL');
@@ -1437,7 +1575,15 @@ async function pdfEquipo(m, eq) {
       if (it.TIPO === 'SNA') fila(c, it.TEXTO, r.r === 'SI' ? 'SÍ' : r.r === 'NA' ? 'N/A' : r.r, r.r === 'NO' ? [198, 40, 40] : r.r === 'SI' ? [46, 125, 50] : null, r.o);
       else if (it.TIPO === 'NUM') { const e = it.LIMITE ? evaluar(String(it.LIMITE), r.v) : ''; fila(c, it.TEXTO, r.v !== '' && r.v != null ? r.v + ' ' + (it.UNIDAD || '') + (e ? ' · ' + TXT_SEM[e] : '') : 'sin medir', e === 'R' ? [198, 40, 40] : e === 'A' ? [168, 107, 0] : e === 'V' ? [46, 125, 50] : null, r.o); }
       else if (it.TIPO === 'DIF') { const fs = eq.dif[c] || []; fila(c, it.TEXTO, fs.length ? fs.length + ' probados' : 'N/A', null, r.o); fs.forEach((d, i) => { const e = estadoDif(d); fila('', 'Circuito ' + (d.circuito || i + 1) + ' · IΔn ' + (d.idn || '—') + ' mA · ½IΔn: ' + (d.mitad || '—') + ' · botón: ' + (d.dispara === 'SI' ? 'dispara' : d.dispara === 'NO' ? 'no dispara' : '—'), (d.t || '—') + ' ms' + (e ? ' · ' + TXT_SEM[e] : ''), e === 'R' ? [198, 40, 40] : null); }); }
-      else if (it.TIPO === 'TABLA_DISPOSITIVOS') { fila(c, it.TEXTO, (eq.disp || []).length + ' dispositivos'); (eq.disp || []).forEach((d, i) => fila(String(i + 1), [d.dispositivo, d.tipo, d.lazoZona, d.ubicacion, d.prueba].filter(Boolean).join(' · '), (d.actuacion || '—') + ' / ' + (d.senalizacion || '—') + (d.limpieza ? ' / limpio' : ''), d.actuacion === 'MAL' || d.senalizacion === 'MAL' ? [198, 40, 40] : null, d.obs)); }
+      else if (it.TIPO === 'TABLA_DISPOSITIVOS') {
+        const cob = coberturaDisp(m, eq), rojo = [198, 40, 40]; fila(c, it.TEXTO, txtDisp(eq), null, cob ? 'Sensores probados: ' + cob.probados + ' de ' + cob.base + ' (' + cob.pct + ' %). ' + cob.avisos.join(' ') : '');
+        gruposDisp(eq).forEach((g, k) => {
+          const de = (e) => g.filas.map((f) => f.d).filter((d) => estDisp(d) === e), r = resumenDisp(g.filas.map((f) => f.d));
+          fila('G' + (k + 1), [g.tipo, 'lazo/zona ' + (g.lazo || '—'), g.ubic, (g.filas[0].d.prueba || '')].filter(Boolean).join(' · '), r.bien + ' bien · ' + r.mal + ' falla · ' + r.np + ' no prob.', r.mal ? rojo : null, 'Bien: ' + (rangoDisp(de('BIEN')) || 'ninguno') + '. Limpieza: ' + g.filas.filter((f) => f.d.limpieza).length + ' de ' + g.filas.length + '.');
+          de('MAL').forEach((d) => fila('', 'N° ' + (d.dispositivo || 's/n') + ' con falla', (d.actuacion || '—') + ' / ' + (d.senalizacion || '—'), rojo, d.obs));
+          de('NP').forEach((d) => fila('', 'N° ' + (d.dispositivo || 's/n') + ' no probado', '—', null, d.obs));
+        });
+      }
       else if (it.TIPO === 'TABLA_MUESTRAS') { fila(c, it.TEXTO, (eq.muestras || []).length + ' muestras'); (eq.muestras || []).forEach((d, i) => fila(String(i + 1), 'Electrodo de tensión a ' + (d.distTension || '—') + ' m · de corriente a ' + (d.distCorriente || '—') + ' m', (d.r || '—') + ' Ω', null, d.obs)); }
       else fila(c, it.TEXTO, r.v, null, r.o);
     }
@@ -1887,12 +2033,17 @@ async function iniciar() {
   const pIni = new URLSearchParams(location.search).get('p');
   if (pIni) { PLANTILLA_INICIAL = String(pIni).toUpperCase(); history.replaceState(null, '', location.pathname); }
   verificarLpdp();
+  if (!(await unaPestana())) {
+    $('btn-login').style.display = 'none';
+    $('gate-msg').innerHTML = '<div class="aviso amb"><b>La app ya está abierta en otra pestaña.</b> Sigue trabajando en esa y cierra esta. Si ya la cerraste, actualiza esta página.</div>';
+    return;
+  }
   try { await abrirDB(); } catch (e) { $('gate-msg').innerHTML = '<div class="aviso err">Este navegador no permite guardar datos (IndexedDB): ' + esc(e.message) + '</div>'; return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   CFG = await dbGet('kv', 'config'); if (CFG) indexar();
   CLIENTES = (await dbGet('kv', 'clientes')) || [];
   OBRAS = (await dbGet('kv', 'obras')) || [];
-  MANTS = await dbAll('mants'); await refrescarCola();
+  MANTS = await dbAll('mants'); await refrescarCola(); await rescatarSinSubir();
   correo = localStorage.getItem('mt_correo') || '';
   try { const s = JSON.parse(sessionStorage.getItem('mt_tok') || 'null'); if (s && s.v > Date.now()) { token = s.t; tokenVence = s.v; } } catch (e) {}
   cargarLogo();
