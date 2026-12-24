@@ -176,6 +176,7 @@ td input,td select{padding:6px;font-size:13px;min-width:60px}
     <button data-v="agenda" onclick="abrirAgenda()">📅 Agenda</button>
     <button data-v="sync" onclick="ir('sync')">☁️ Sincronización</button>
     <button data-v="termoPC" onclick="abrirTermoPC()">🌡 Termografía e informe</button>
+    <button data-v="etqPC" onclick="abrirEtqPC()">🏷 Etiquetas QR</button>
     <button data-v="procs" onclick="ir('procs')">📄 Procedimientos</button>
     <button onclick="window.open('manual.html','_blank','noopener')">📘 Manual</button>
   </nav>
@@ -793,7 +794,7 @@ function render() {
   $('h-sub').textContent = m && ['mant', 'eq', 'etiqueta', 'cabecera'].indexOf(vista) >= 0 ? (m.obra + ' · ' + (m.cliente || '')) : (correo || 'SENERCOM Ltda.');
   const pl = m && plantillaDe(m.plantilla);
   $('h-iso').textContent = CODIGO_APP + ' REV ' + REV_APP + ' ' + FECHA_REV_APP + (pl && ['mant', 'eq'].indexOf(vista) >= 0 ? ' · ' + pl.codigo + ' REV ' + pl.rev : '');
-  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda, termoPC: vTermoPC }[vista] || vInicio;
+  const f = { inicio: vInicio, nuevo: vCabecera, cabecera: vCabecera, mant: vMant, eq: vEquipo, sync: vSync, procs: vProcs, etiqueta: vEtiqueta, agenda: vAgenda, termoPC: vTermoPC, etqPC: vEtqPC }[vista] || vInicio;
   $('main').innerHTML = f();
   if (vista === 'eq' && act.paso === 'cie') prepararFirmas();
 }
@@ -1799,14 +1800,14 @@ function etiquetaHtml(m, eq, chica) {
   const fono = cfg.EMPRESA_TELEFONO ? 'Fono ' + cfg.EMPRESA_TELEFONO : '';
   const prox = (() => { const p = String(m.fecha || '').split('-'), n = Number(m.periodicidadMeses) || 0; if (p.length < 3 || !n) return '';
     const d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1); return ('0' + (d.getMonth() + 1)).slice(-2) + '-' + d.getFullYear(); })();
-  const fechas = '<b>Mantención:</b> ' + esc(dma(m.fecha)) + (prox ? '<br><b>Próxima:</b> ' + esc(prox) : '');
+  const fechas = '<b>Mantención realizada:</b> ' + esc(dma(m.fecha)) + (prox ? '<br><b>Próxima:</b> ' + esc(prox) : '');
   return '<div class="etiqueta' + (chica ? ' chica' : '') + '"><div style="display:flex;flex-direction:column;align-items:center;gap:1mm;flex-shrink:0">' +
     '<div class="qr">' + (svg || 'QR') + '</div><span class="mono" style="font-size:' + (chica ? '5.5' : '7') + 'pt">' + esc(eq.tablero.codigoQr) + '</span>' +
     (m.folio && !chica ? '<span class="mono" style="font-size:6.5pt;color:#6B7280">' + esc(m.folio) + '</span>' : '') + '</div>' +
     '<div style="display:flex;flex-direction:column;gap:' + (chica ? '0.6' : '1.2') + 'mm;min-width:0">' +
     '<img src="logo-senercom.png" style="height:' + (chica ? '6' : '9') + 'mm;width:auto;align-self:flex-start">' +
     '<b style="font-size:' + (chica ? '7.5' : '11') + 'pt">' + esc(eq.tablero.tag) + '</b>' +
-    '<span style="background:#FDE3D8;border-radius:3px;padding:0.5mm 1.2mm;align-self:flex-start">' + fechas + '</span>' +
+    '<span style="background:#FDE3D8;border-radius:3px;white-space:nowrap;padding:0.5mm ' + (chica ? '0.8mm;font-size:6pt' : '1.2mm') + ';align-self:flex-start">' + fechas + '</span>' +
     '<b style="color:#CF4520">' + esc(cfg.EMPRESA_NOMBRE || 'SENERCOM Ltda.') + '</b>' +
     (chica ? '<span style="color:#374151">' + [fono, cfg.EMPRESA_WEB].filter(Boolean).map(esc).join(' · ') + '</span>'
            : '<span>' + esc(cfg.EMPRESA_LEMA || 'Mantenimiento eléctrico') + '</span><span style="color:#374151">' + [fono, cfg.EMPRESA_CORREO].filter(Boolean).map(esc).join(' · ') + (cfg.EMPRESA_WEB ? '<br>' + esc(cfg.EMPRESA_WEB) : '') + '</span>' +
@@ -1815,21 +1816,26 @@ function etiquetaHtml(m, eq, chica) {
 }
 // Pliego A4 para autoadhesivo de poliéster láser (hoja completa, se corta por las líneas):
 // grande 10×6 cm → 8 por hoja (2×4); chica 7×3 cm → 18 por hoja (2×9).
-function pliegoA4(m, chica) {
-  const eqs = m.eqs.filter((e) => e.tablero && e.tablero.codigoQr);
+// lista: [{ m, eq }], puede mezclar mantenimientos para aprovechar la hoja.
+function pliegoA4(lista, chica) {
   const porHoja = chica ? 18 : 8, hojas = [];
-  for (let i = 0; i < eqs.length; i += porHoja) hojas.push(eqs.slice(i, i + porHoja));
-  return hojas.map((h) => '<div class="pliego' + (chica ? ' chica' : '') + '">' + h.map((e) => '<div class="celda">' + etiquetaHtml(m, e, chica) + '</div>').join('') + '</div>').join('');
+  for (let i = 0; i < lista.length; i += porHoja) hojas.push(lista.slice(i, i + porHoja));
+  return hojas.map((h) => '<div class="pliego' + (chica ? ' chica' : '') + '">' + h.map((e) => '<div class="celda">' + etiquetaHtml(e.m, e.eq, chica) + '</div>').join('') + '</div>').join('');
 }
+// Solo tableros cerrados: la etiqueta declara una mantención realizada.
+function listaEtiquetas(m) { return m.eqs.filter((e) => e.estado === 'CERRADO' && e.tablero && e.tablero.codigoQr).map((e) => ({ m: m, eq: e })); }
 let modoImpresion = 'una';
 function imprimirEtiquetas(modo) {
   if (modo === 'una') { modoImpresion = 'una'; render(); setTimeout(() => window.print(), 300); return; }
-  // Pliego: ventana aparte solo con las etiquetas (paginación A4 confiable).
-  const m = mantActual(), w = window.open('', '_blank');
+  const m = mantActual(); imprimirPliego(listaEtiquetas(m), modo === 'pliegoChica', m.folio || m.obra);
+}
+// Pliego: ventana aparte solo con las etiquetas (paginación A4 confiable).
+function imprimirPliego(lista, chica, titulo) {
+  const w = window.open('', '_blank');
   if (!w) { avisar('El navegador bloqueó la ventana de impresión: permite ventanas emergentes para esta página.'); return; }
   const css = [...document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
-  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="' + location.href.split(/[?#]/)[0] + '"><title>Etiquetas ' + esc(m.folio || m.obra) +
-    '</title><style>' + css + ' body{background:#fff;margin:0} @media print{body *{visibility:visible}}</style></head><body>' + pliegoA4(m, modo === 'pliegoChica') + '</body></html>');
+  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="' + location.href.split(/[?#]/)[0] + '"><title>Etiquetas ' + esc(titulo) +
+    '</title><style>' + css + ' body{background:#fff;margin:0} @media print{body *{visibility:visible}}</style></head><body>' + pliegoA4(lista, chica) + '</body></html>');
   w.document.close();
   const imgs = [...w.document.images];
   Promise.all(imgs.map((i) => i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))).then(() => setTimeout(() => { w.focus(); w.print(); }, 200));
@@ -1837,7 +1843,7 @@ function imprimirEtiquetas(modo) {
 function vEtiqueta() {
   const m = mantActual(), eq = eqActual(); if (!eq || !eq.tablero.codigoQr) return vMant();
   const cfg = (CFG && CFG.config) || {};
-  const conQr = m.eqs.filter((e) => e.tablero && e.tablero.codigoQr).length;
+  const conQr = listaEtiquetas(m).length;
   const area = etiquetaHtml(m, eq, false) + etiquetaHtml(m, eq, true);
   return '<div class="fila" style="margin-bottom:8px"><button class="lnk" onclick="history.back()">← volver</button></div><div class="card"><h3>Etiqueta QR ' + esc(delU(plantillaDe(m.plantilla))) + '</h3>' +
     (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO): Carlos lo confirma antes de imprimir.</div>') +
@@ -1847,6 +1853,51 @@ function vEtiqueta() {
     '<button class="btn sec" onclick="imprimirEtiquetas(\'pliego\')">📄 Pliego A4 grandes (' + conQr + ', 8 por hoja)</button>' +
     '<button class="btn sec" onclick="imprimirEtiquetas(\'pliegoChica\')">📄 Pliego A4 chicas (' + conQr + ', 18 por hoja)</button></div>' +
     '<div class="nota" style="text-align:center;margin-top:6px">Papel: autoadhesivo de <b>poliéster blanco para láser</b>, hoja A4 completa, con laminado transparente con filtro UV. Imprimir al 100 % (sin «ajustar a la página») y cortar por las líneas.</div></div>';
+}
+
+// ─── vista: etiquetas QR desde el PC, con lo ya subido (Carlos, 24-12-2026) ─
+let EP = { lista: null, err: '', sel: {} };
+async function abrirEtqPC() { EP.sel = {}; ir('etqPC'); await cargarEtqPC(); }
+async function cargarEtqPC() {
+  EP.err = ''; EP.lista = null; if (vista === 'etqPC') render();
+  try { EP.lista = (await api('etiquetas', {}, true)).mantenimientos; }
+  catch (e) { EP.err = e.sinSesion ? 'Inicia sesión con Google para ver las etiquetas.' : 'No se pudieron cargar los tableros: ' + e.message; }
+  if (vista === 'etqPC') render();
+}
+function etqSirve(t) { return t.cerrado && !t.masNueva; }
+function etqElegidas() {
+  const out = []; (EP.lista || []).forEach((m) => m.tableros.forEach((t) => { if (EP.sel[t.id] && etqSirve(t)) out.push({ m: m, eq: { tablero: { tag: t.tag, codigoQr: t.codigoQr } } }); })); return out;
+}
+function etqMarcar(id, v) { EP.sel[id] = v; render(); }
+function etqTodos(mid, v) { EP.lista.find((m) => m.id === mid).tableros.filter(etqSirve).forEach((t) => { EP.sel[t.id] = v; }); render(); }
+// Al terminar la obra se pegan todas juntas, cada una con la fecha de su mantenimiento (Carlos, 24-12-2026).
+function etqObras() {
+  const o = {}; EP.lista.forEach((m) => { const x = o[m.obra] = o[m.obra] || { obra: m.obra, cliente: m.cliente, ts: [], faltan: 0 }; m.tableros.forEach((t) => { if (etqSirve(t)) x.ts.push(t); else if (!t.cerrado) x.faltan++; }); });
+  return Object.keys(o).map((k) => o[k]).filter((x) => x.ts.length);
+}
+function etqObra(i) { const x = etqObras()[i], v = !x.ts.every((t) => EP.sel[t.id]); x.ts.forEach((t) => { EP.sel[t.id] = v; }); render(); }
+function etqImprimir(chica) { const l = etqElegidas(); if (l.length) imprimirPliego(l, chica, l.length === 1 ? l[0].eq.tablero.codigoQr : l.length + ' tableros'); }
+function vEtqPC() {
+  const cfg = (CFG && CFG.config) || {}, el = etqElegidas(), n = el.length, hojas = (x) => Math.ceil(n / x) + ' hoja' + (Math.ceil(n / x) > 1 ? 's' : '');
+  const cab = '<div class="card"><h3>🏷 Etiquetas QR<span class="der"><button class="lnk" onclick="cargarEtqPC()">actualizar</button></span></h3>' +
+    '<div class="nota">Marca los tableros o equipos y elige el tamaño. Puedes juntar varios mantenimientos en la misma hoja. Solo se imprimen los cerrados; la etiqueta lleva la fecha en que se realizó el mantenimiento.</div>' +
+    (cfg.EMPRESA_TELEFONO ? '' : '<div class="aviso amb">Falta el teléfono de contacto en CONFIG (EMPRESA_TELEFONO).</div>') +
+    '<div class="fila" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn" ' + (n ? '' : 'disabled') + ' onclick="etqImprimir(false)">📄 Grandes 10×6 cm' + (n ? ' · ' + hojas(8) : '') + '</button>' +
+    '<button class="btn sec" ' + (n ? '' : 'disabled') + ' onclick="etqImprimir(true)">📄 Chicas 7×3 cm' + (n ? ' · ' + hojas(18) : '') + '</button><span class="nota">' + (n ? n + ' elegida' + (n > 1 ? 's' : '') : 'Ninguna elegida') + '</span></div>' +
+    (n ? '<div style="overflow-x:auto">' + etiquetaHtml(el[0].m, el[0].eq, false) + '</div>' : '') +
+    '<div class="nota">Papel: autoadhesivo de poliéster blanco para láser, hoja A4 completa, y laminado con filtro UV. Imprimir al 100 % (sin «ajustar a la página»).</div></div>';
+  if (EP.err) return cab + '<div class="aviso err">' + esc(EP.err) + '</div>';
+  if (!EP.lista) return cab + '<div class="card"><div class="nota">Cargando…</div></div>';
+  if (!EP.lista.length) return cab + '<div class="card"><div class="vacio-grande">Todavía no hay tableros subidos.</div></div>';
+  const obras = '<div class="card"><h3>Toda la obra</h3>' + etqObras().map((x, i) => '<label class="lista-item"><input type="checkbox" style="width:auto" ' + (x.ts.every((t) => EP.sel[t.id]) ? 'checked ' : '') + 'onchange="etqObra(' + i + ')"><div><div class="t">' + esc(x.obra) + ' · ' + esc(x.cliente) + '</div><div class="s">' + x.ts.length + ' cerrado' + (x.ts.length > 1 ? 's' : '') + ', cada uno con la fecha de su mantenimiento' + (x.faltan ? ' · <b style="color:var(--amb)">' + x.faltan + ' sin cerrar</b>' : '') + '</div></div></label>').join('') + '</div>';
+  return cab + obras + EP.lista.map((m) => {
+    const ok = m.tableros.filter(etqSirve), todos = ok.length && ok.every((t) => EP.sel[t.id]);
+    return '<div class="card"><h3>' + (m.folio ? '<span class="mono" style="color:var(--nar)">' + esc(m.folio) + '</span> · ' : '') + esc(m.obra) + ' · ' + esc(m.cliente) + '<span class="der">' + esc(dma(m.fecha)) + '</span></h3>' +
+      '<div class="fila">' + (m.aprobado ? '<span class="chip V">informe aprobado</span>' : '<span class="chip am">informe sin aprobar: el cliente aún no lo ve con el QR</span>') +
+      (ok.length > 1 ? '<button class="lnk" onclick="etqTodos(\'' + esc(m.id) + '\',' + !todos + ')">' + (todos ? 'Quitar todos' : 'Elegir todos') + '</button>' : '') + '</div>' +
+      m.tableros.map((t) => '<label class="lista-item" style="' + (etqSirve(t) ? '' : 'cursor:default;opacity:.65') + '"><input type="checkbox" style="width:auto" ' + (etqSirve(t) ? (EP.sel[t.id] ? 'checked ' : '') + 'onchange="etqMarcar(\'' + esc(t.id) + '\',this.checked)"' : 'disabled') + '><div><div class="t">' + esc(t.tag || '(sin TAG)') + '</div><div class="s mono">' + esc(t.codigoQr) + '</div></div>' +
+        '<div class="d s">' + (!t.cerrado ? 'sin cerrar' : t.masNueva ? 'tiene una mantención más nueva (' + esc(dma(t.masNueva)) + ')' : '') + '</div></label>').join('') + '</div>';
+  }).join('');
 }
 
 // ─── vista: agenda de próximas mantenciones (todos los tipos) ─
